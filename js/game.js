@@ -50,10 +50,12 @@ function stats(over = {}) {
 function dpsOf(L) {
   const lm = save.lv[L.main] || 1, M = MAINS[L.main], c = Math.min(5, lm), dm = wDmg(M, lm), rt = wRate(M, lm);
   let b = 0, w = 0;
-  if (L.main === 'repeater') { b = w = (c < 3 ? 2 : 3) * dm / (rt * 0.8); }
-  if (L.main === 'scatter') { const n = 6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0); b = n * dm * 0.6 / rt; w = n * dm * 0.8 / rt; }
+  // repeater: average of holding a line (x1.77) and weaving (x1), weighted to typical ~70% holding
+  if (L.main === 'repeater') { b = w = (c < 3 ? 2 : 3) * dm / rt * (0.7 * 1.77 + 0.3); }
+  // blunderbuss: pellets reaching a boss from mid-screen land at ~0.6 damage and about half connect
+  if (L.main === 'scatter') { const n = 6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0); b = n * dm * 0.6 * 0.5 / rt; w = n * dm * 0.9 * 0.7 / rt; }
   if (L.main === 'cannon') { const T = rt * (c >= 5 ? 0.85 : 1), tr = (2 + c) / 0.22; b = dm / T + tr; w = 2.2 * dm / T + tr; }
-  if (L.main === 'tesla') { b = 0.6 * dm / rt; w = 3 * dm / rt; }
+  if (L.main === 'tesla') { b = dm / rt; w = 3 * dm / rt; }
   const tier = L.tier || save.hull;
   if (tier >= 2 && L.wing && L.wing !== 'none') {
     const lw = save.lv[L.wing] || 1, Wg = WINGS[L.wing], cw = Math.min(5, lw), wd = wDmg(Wg, lw), wr = wRate(Wg, lw);
@@ -240,10 +242,10 @@ function fireMain(ox, oy, mult = 1, drone = false) {
     if (!drone) AU.play('shoot');
   } else if (m === 'scatter') {
     const n = 6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0), wd = c >= 5 ? 0.95 : 0.72;
-    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * wd + rnd(-0.05, 0.05), s = rnd(300, 360); pb(ox, oy, Math.cos(a) * s, Math.sin(a) * s, dmg, 'pellet', { life: 0.42, r: 2.5 }); }
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * wd + rnd(-0.05, 0.05), s = rnd(300, 360); pb(ox, oy, Math.cos(a) * s, Math.sin(a) * s, dmg, 'pellet', { life: 0.7, r: 2.5 }); }
     if (!drone) AU.play('cannon');
   } else if (m === 'cannon') {
-    pb(ox, oy, 0, -420, (2 + c) * mult, 'slug'); // trickle while the lance charges
+    pb(ox, oy, 0, -420, (4 + 2 * c) * mult, 'slug'); // trickle while the lance charges
   } else if (m === 'tesla') arcField(ox, oy, dmg, c, drone);
 }
 function fireBeam(x, y, dmg, w) {
@@ -263,7 +265,7 @@ function arcField(ox, oy, dmg, c, drone) {
   // nothing close: a weaker bolt reaches for the nearest foe ahead (or the boss)
   let t = nearestEnemy(ox, oy - 40, 260);
   if (!t && sortie.boss && sortie.boss.hp > 0 && sortie.boss.y > 0) t = sortie.boss;
-  if (t) { arcs.push({ pts: jag(ox, oy, t.x, t.y + (t.boss ? t.ry * 0.6 : 0)), life: 0.07 }); damage(t, dmg * 0.6); if (!drone) AU.play('zap'); }
+  if (t) { arcs.push({ pts: jag(ox, oy, t.x, t.y + (t.boss ? t.ry * 0.6 : 0)), life: 0.07 }); damage(t, dmg * 1.0); if (!drone) AU.play('zap'); }
   else arcs.push({ pts: jag(ox, oy, ox + rnd(-20, 20), oy - rnd(30, 50)), life: 0.06 });
 }
 // Arc Coil discharge: chain lightning through up to 6 foes anywhere on screen
@@ -545,12 +547,6 @@ function updateBullets(dt) {
       b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
       if (Math.random() < 0.6) puff(b.x - b.vx * 0.02, b.y - b.vy * 0.02, 1.5, '#c8c0b8', scrollSpd, 0.35);
     }
-    if (b.kind === 'flak' && b.t > b.fuse) {
-      b.dead = 1;
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; pb(b.x, b.y, Math.cos(a) * 190, Math.sin(a) * 190, b.dmg, 'frag', { life: 0.22 }); }
-      fx.push({ k: 'ex', x: b.x, y: b.y, f: 3, s: 0.5, sp: 30 });
-      continue;
-    }
     b.x += b.vx * dt; b.y += b.vy * dt;
     if ((b.life && b.t > b.life) || b.y < -12 || b.y > H + 12 || b.x < -12 || b.x > W + 12) { b.dead = 1; continue; }
     for (const e of enemies) {
@@ -558,14 +554,11 @@ function updateBullets(dt) {
       if (!hitTest(e, b.x, b.y, b.r)) continue;
       if (b.kind === 'pellet') {
         // grapeshot: brutal point-blank, weak at range; shoves small foes back
-        damage(e, b.dmg * clamp(1.6 - b.t * 3.2, 0.35, 1.6));
+        damage(e, b.dmg * clamp(1.6 - b.t * 1.8, 0.5, 1.6));
         if (!e.boss && !e.ground && e.rx <= 12) { e.y -= 5; if (e.mv === 'drift') e.x0 += Math.sign(b.vx) * 2; else e.x += Math.sign(b.vx) * 2; }
       } else damage(e, b.dmg);
       AU.play('hit');
-      if (b.kind === 'shell') {
-        fx.push({ k: 'ex', x: b.x, y: b.y, f: 2, s: 0.6, sp: 30 });
-        for (const o of enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 24) damage(o, b.dmg * 0.4);
-      } else if (b.kind === 'rocket') {
+      if (b.kind === 'rocket') {
         fx.push({ k: 'ex', x: b.x, y: b.y, f: 1, s: 0.8, sp: 30 });
         for (const o of enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 24 + o.rx) damage(o, b.dmg * 0.5);
       }
@@ -575,7 +568,7 @@ function updateBullets(dt) {
   }
   // pellets smash small enemy shots they touch
   for (const b of bullets) if (b.kind === 'pellet' && !b.dead) for (const e of ebullets) {
-    if (e.dead || (e.kind !== 'orb' && e.kind !== 'rivet' && e.kind !== 'ember')) continue;
+    if (e.dead || e.kind === 'big') continue;
     if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 < (b.r + e.r + 1) ** 2) { e.dead = 1; b.dead = 1; sparks(e.x, e.y, 2, '#ffe8a0'); break; }
   }
   ebullets = ebullets.filter(b => !b.dead);

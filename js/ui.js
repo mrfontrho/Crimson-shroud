@@ -93,12 +93,14 @@ const UI = {
       const own = save.own[id], eq = save.load[cat] === id, locked = save.best < it.req, lv = save.lv[id] || 1;
       let line = '';
       if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = this.wline(id, it, lv);
+      if (cat === 'main' && !own && !locked) line += ` · trade-in: starts at Lv${Math.max(1, Math.min(4, (save.lv[save.load.main] || 1) - 1))}`;
       if (cat === 'armor') line = `Blocks ${Math.round(it.dr * 100)}% · speed ×${it.spd} · +${it.hp} shield`;
       if (cat === 'engine') line = `Speed ×${it.spd}` + (it.regen ? ` · mends ${it.regen}/s` : '');
       const mx = maxLvFor(tier);
       const pips = it.up ? `<span class="pips" aria-label="Level ${lv} of ${mx}">${Array.from({ length: mx }, (_, k) => k + 1).map(i => `<em class="${i <= lv && own ? 'on' : ''}${i > 5 ? ' mw' : ''}"></em>`).join('')}</span>` : '';
       let acts = '';
       if (locked) acts = `<span class="tag lock">Stage ${it.req}</span>`;
+      else if (cat === 'wing' && id !== 'none' && tier < 2 && !own) acts = '<span class="tag lock">Needs Corvette</span>';
       else if (!own) acts = `<button class="btn" data-act="buy" data-id="${id}" ${save.scrap < it.price ? 'data-poor="1"' : ''}>${g}${it.price}</button>`;
       else {
         acts = eq ? '<span class="tag on">Equipped</span>' : `<button class="btn ghost" data-act="equip" data-id="${id}">Equip</button>`;
@@ -123,8 +125,10 @@ const UI = {
       if (save.scrap < c || r > REINF_MAX) return this.deny();
       save.scrap -= c; save.reinf = r; AU.play('buy');
     } else if (a === 'buy') {
-      const it = src[id]; if (save.scrap < it.price || save.best < it.req) return this.deny();
-      save.scrap -= it.price; save.own[id] = 1; if (it.up) save.lv[id] = 1; save.load[cat] = id; AU.play('buy');
+      const it = src[id]; if (save.scrap < it.price || save.best < it.req || (cat === 'wing' && save.hull < 2)) return this.deny();
+      // trade-in: a new main gun starts one level below the gun you fly now
+      const start = cat === 'main' ? Math.max(1, Math.min(4, (save.lv[save.load.main] || 1) - 1)) : 1;
+      save.scrap -= it.price; save.own[id] = 1; if (it.up) save.lv[id] = start; save.load[cat] = id; AU.play('buy');
     } else if (a === 'equip') { save.load[cat] = id; AU.play('click'); }
     else if (a === 'up') {
       const it = src[id], lv = save.lv[id] || 1, c = upCost(it, lv); if (save.scrap < c || lv >= maxLvFor(save.hull)) return this.deny();

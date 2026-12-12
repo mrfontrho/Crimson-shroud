@@ -4,24 +4,24 @@
 // Weapon ids are kept from earlier versions so old saves carry over; names and behaviour are new.
 // req = highest stage reached needed to buy. Levels 3 and 5 change how a weapon behaves, not just its numbers.
 const MAINS = {
-  repeater: { name: 'Pressure Repeater', desc: 'Hold your line and the stream tightens and speeds up; weave and it sprays wide. Lv3: third barrel. Lv5: full-pressure slugs pierce.',
+  repeater: { name: 'Pressure Repeater', desc: 'Hold your line and the stream tightens, fires faster and hits harder; weave and it sprays wide. Lv3: third barrel. Lv5: full-pressure slugs pierce.',
     price: 0, req: 1, up: 300, rate: l => 0.12 - 0.006 * l, dmg: l => 4 + 1.2 * l },
-  scatter: { name: 'Grapeshot Blunderbuss', desc: 'Brutal up close, fizzles at range. Pellets shove small foes back and smash small shots. Lv3: more pellets. Lv5: wider blast.',
-    price: 700, req: 2, up: 270, rate: l => 0.34 - 0.014 * l, dmg: l => 5 + 1.4 * l },
+  scatter: { name: 'Grapeshot Blunderbuss', desc: 'Brutal up close, fizzles at range. Pellets shove small foes back and smash enemy shots (not heavy shells). Lv3: more pellets. Lv5: wider blast.',
+    price: 700, req: 2, up: 270, rate: l => 0.34 - 0.014 * l, dmg: l => 9 + 2.5 * l },
   cannon: { name: 'Steam Lance', desc: 'Builds pressure, then fires a screen-tall piercing beam. A thin trickle while charging. Lv3: wider beam. Lv5: faster charge.',
-    price: 1800, req: 3, up: 380, rate: l => 1.45 - 0.06 * l, dmg: l => 42 + 15 * l },
+    price: 1200, req: 3, up: 300, rate: l => 1.16 - 0.048 * l, dmg: l => 115 + 41 * l },
   tesla: { name: 'Arc Coil', desc: 'Zaps every foe near your ship, harder the more are close. Near misses charge a chain-lightning discharge. Lv3: wider field. Lv5: bigger discharges.',
-    price: 3600, req: 4, up: 520, rate: l => 0.17 - 0.006 * l, dmg: l => 7 + 3 * l },
+    price: 2400, req: 4, up: 330, rate: l => 0.17 - 0.006 * l, dmg: l => 18 + 7.7 * l },
 };
 
 const WINGS = {
   none: { name: 'Bare Spars', desc: 'No wing armament.', price: 0, req: 1 },
   gatling: { name: 'Gatling Turrets', desc: 'Swivelling pods that track the nearest foe on their side. Lv3: faster traverse. Lv5: twin barrels.',
-    price: 900, req: 2, up: 240, rate: l => 0.11 - 0.005 * l, dmg: l => 2.6 + 0.9 * l },
+    price: 900, req: 2, up: 240, rate: l => 0.11 - 0.005 * l, dmg: l => 6 + 1.9 * l },
   rockets: { name: 'Rocket Salvo', desc: 'Volleys of homing rockets that burst on impact. Great against crowds. Lv5: six-rocket salvos.',
     price: 1350, req: 3, up: 300, rate: l => 1.7 - 0.08 * l, dmg: l => 12 + 5 * l },
-  flak: { name: 'Clockwork Drones', desc: 'Two drones trail your wake and copy your main gun at reduced power. Lv3/Lv5: stronger copies.',
-    price: 2250, req: 4, up: 400, rate: l => 1, dmg: l => 0.25 + 0.05 * l },
+  flak: { name: 'Clockwork Drones', desc: 'Two drones trail your wake and copy your main gun at 22-38% power. Higher levels: stronger copies.',
+    price: 2250, req: 4, up: 400, rate: l => 1, dmg: l => 0.18 + 0.04 * l },
   cog: { name: 'Cog Shield', desc: 'A spinning cog orbits the hull, blocking shots and grinding foes. Lv3: two cogs. Lv5: three.',
     price: 1800, req: 3, up: 320, rate: l => 0.2, dmg: l => 5 + 2 * l },
 };
@@ -43,13 +43,13 @@ const ENGINES = {
 const HULLS = [
   { name: 'Cinder Skiff', price: 0, req: 1, hp: 0, note: 'A patched-up starter skiff.' },
   { name: 'Brass Corvette', price: 1500, req: 2, hp: 25, note: 'Adds wing mounts for a wing weapon.' },
-  { name: 'Iron Frigate', price: 5000, req: 4, hp: 55, note: 'Heavier frame, deeper bomb racks.' },
+  { name: 'Iron Frigate', price: 3500, req: 4, hp: 55, note: 'Heavier frame, deeper bomb racks.' },
   { name: 'Crimson Dreadnought', price: 14000, req: 6, hp: 90, note: 'Unlocks Masterwork weapon levels 6-8.' },
 ];
 const BASE_HP = 80;
 
 // player hitbox per hull tier: body-shaped oval [half-width, half-height] covering fuselage and inner wings
-const HITBOX = [[6, 10], [7, 11], [9, 13], [10, 14]];
+const HITBOX = [[6, 10], [7, 11], [7.5, 11.5], [8, 12]];
 const bombPrice = stage => 100 + 30 * stage;
 const bombCap = tier => 2 + tier;
 const WAVES = 5;

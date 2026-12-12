@@ -4,13 +4,15 @@ A retro top-down sky shooter with a steampunk fantasy theme. You fly an upgradab
 
 - **Controls:** drag anywhere to steer (your finger never covers the ship). Guns fire automatically. Tap the bomb dial at the bottom left to clear the screen. On a keyboard: arrows or WASD to move, Space to bomb, P or Esc to pause.
 - **Structure:** each stage has 5 waves and then a boss: the Brass Colossus, the Elder Wyrm or the Clockwork Dragon. There are four biomes (Rustlands, Ember Peaks, Frostspire, Verdant Mire), and difficulty rises with every stage.
-- **Progression:** you collect gear scrap and XP. In the hangar you buy and upgrade parts:
-  - Main gun: Repeater, Blunderbuss, Steam Cannon, Tesla Coil
-  - Wing pods: Gatling, Seeker Rockets, Flak
+- **Progression:** scrap is the only way to get stronger. New gear unlocks as you reach later stages. In the hangar you buy and upgrade parts:
+  - Hull: Cinder Skiff, Brass Corvette (adds wing mounts), Iron Frigate, Crimson Dreadnought (unlocks Masterwork levels 6-8)
+  - Main gun: Pressure Repeater, Grapeshot Blunderbuss, Steam Lance, Arc Coil (a new gun starts one level below your current one)
+  - Wings: Gatling Turrets, Rocket Salvo, Clockwork Drones, Cog Shield
   - Plating: Canvas, Iron, Brass, Dragonscale
   - Boiler: Coal, Twin, Aether Turbine
-  - Bombs
-- **Evolving ship:** the hull grows through four forms as you level up: Cinder Skiff, Brass Corvette (LV3), Iron Frigate (LV7) and Crimson Dreadnought (LV12). Every weapon, armour and engine choice changes how the ship looks.
+  - Refit: bombs and Reinforced frame ranks
+- **Evolving ship:** the hull you buy changes the ship's shape, and every weapon, armour and engine choice changes how it looks.
+- **Difficulty:** Easy, Normal or Hard, chosen on the title screen. Grazing enemy shots fills an Overdrive gauge.
 
 ## Zero-cost tech
 
