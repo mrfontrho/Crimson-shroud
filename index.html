@@ -77,6 +77,8 @@ h1,h2,.btn,.tab,.tag{font-family:var(--pix);font-weight:400}
 .info small{display:block;font-size:16px;color:var(--mute)}
 .pips{display:flex;gap:3px;margin-top:4px}.pips em{width:12px;height:6px;background:#3a2818;box-shadow:0 0 0 1px #140c0a}.pips em.on{background:var(--brassL)}.pips em.mw{box-shadow:0 0 0 1px #6ad8ff}.pips em.mw.on{background:#6ad8ff}
 .diff{display:flex;gap:6px;justify-content:center}.diff .btn{flex:1;padding-left:6px;padding-right:6px}.diff .btn[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--brassL);color:var(--brassL)}
+.ver{position:absolute;right:8px;bottom:6px;margin:0;font-size:13px;opacity:.45}
+[hidden]{display:none!important}
 #diffNote{margin:2px 0 0;text-align:center;font-size:15px;opacity:.8}
 .acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .acts .btn{font-size:9px;min-height:40px;padding:8px 10px}
@@ -114,6 +116,7 @@ body:not(.ready) .scr{display:none}
       <p id="diffNote"></p>
       <div class="row"><button class="btn ghost" data-tg="music">Music on</button><button class="btn ghost" data-tg="sfx">Sound on</button></div>
     </div>
+    <p class="ver">build 5</p>
     <p class="hint">Drag anywhere to steer · guns fire on their own · tap the bomb dial in a pinch · graze shots to fill Overdrive</p>
   </div>
 </section>
@@ -148,11 +151,11 @@ body:not(.ready) .scr{display:none}
   </div></div>
 </section>
 
-<script src="js/data.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/terrain.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/game.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/data.js?v=5"></script>
+<script src="js/sprites.js?v=5"></script>
+<script src="js/terrain.js?v=5"></script>
+<script src="js/audio.js?v=5"></script>
+<script src="js/game.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
 </body>
 </html>
