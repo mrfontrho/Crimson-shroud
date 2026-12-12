@@ -1,0 +1,186 @@
+'use strict';
+// ---- HTML overlay screens: title, hangar (loadout + workshop), pause, results ----
+
+const $ = id => document.getElementById(id);
+const UI = {
+  tab: 'main',
+  previewCache: new Map(),
+  bayPuffs: [],
+
+  show(name) {
+    for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== name;
+    if (name === 'hangar') this.renderHangar();
+    if (name === 'title') this.renderTitle();
+    if (name === 'pause') this.renderToggles();
+  },
+
+  // ---------- title ----------
+  renderTitle() {
+    const fresh = save.level === 1 && save.stage === 1 && save.scrap === 0 && save.xp === 0;
+    $('tPlay').textContent = fresh ? 'Take flight' : 'Continue · Stage ' + save.stage;
+    $('tNew').hidden = fresh;
+    $('tNew').textContent = 'New game';
+    $('tNew').dataset.armed = '';
+    this.renderToggles();
+  },
+  renderToggles() {
+    for (const b of document.querySelectorAll('[data-tg]')) {
+      const k = b.dataset.tg; b.setAttribute('aria-pressed', save[k] ? 'true' : 'false');
+      b.textContent = (k === 'music' ? 'Music ' : 'Sound ') + (save[k] ? 'on' : 'off');
+    }
+    AU.sfxOn = save.sfx; AU.musicOn = save.music;
+  },
+
+  // ---------- hangar ----------
+  preview(over) {
+    const cfg = shipCfg(over), key = JSON.stringify(cfg);
+    let u = this.previewCache.get(key);
+    if (!u) { u = buildShip(cfg)[0].img.toDataURL(); this.previewCache.set(key, u); }
+    return u;
+  },
+  renderHangar() {
+    const tier = tierFor(save.level), hull = HULLS[tier - 1], next = HULLS[tier];
+    $('hullName').textContent = hull.name;
+    $('lvlLine').textContent = 'Level ' + save.level + (next ? ' · ' + next.name + ' at level ' + next.lvl : ' · Final hull');
+    $('scrapTxt').innerHTML = '<i class="g"></i>' + save.scrap.toLocaleString();
+    $('xpFill').style.width = Math.round(save.xp / xpNeed(save.level) * 100) + '%';
+    $('xpTxt').textContent = save.xp + ' / ' + xpNeed(save.level) + ' xp';
+    const st = stats(), dps = dpsOf(save.load);
+    const bars = [
+      ['Firepower', Math.round(dps), dps / 900],
+      ['Plating', Math.round(st.dr * 100) + '%', st.dr / 0.45],
+      ['Speed', Math.round(st.spd), (st.spd - 120) / 160],
+      ['Shield', st.maxHp, st.maxHp / 330],
+    ];
+    $('stats').innerHTML = bars.map(([n, v, f]) => `<div class="st"><span>${n}</span><b>${v}</b><i><u style="width:${Math.round(clamp(f, 0.04, 1) * 100)}%"></u></i></div>`).join('');
+    const tabs = [['main', 'Main gun'], ['wing', 'Wings'], ['armor', 'Plating'], ['engine', 'Boiler'], ['bombs', 'Bombs']];
+    $('tabs').innerHTML = tabs.map(([k, n]) => `<button class="tab" data-tab="${k}" aria-selected="${this.tab === k}">${n}</button>`).join('');
+    $('list').innerHTML = this.renderList(tier);
+    const th = THEMES[(save.stage - 1) % THEMES.length];
+    $('launch').innerHTML = `Launch <small>Stage ${save.stage} · ${th.name}</small>`;
+  },
+  renderList(tier) {
+    const cat = this.tab, g = '<i class="g"></i>';
+    if (cat === 'bombs') {
+      const cap = bombCap(tier), can = save.bombs < cap;
+      return `<div class="item"><img src="${SP.bombIcon.img.toDataURL()}" alt=""><div class="info"><b>Aether bombs</b><p>Tap the bomb dial in flight to wipe every shot from the sky and scorch all foes.</p><small>Carrying ${save.bombs} of ${cap} · capacity grows with your hull</small></div>
+        <div class="acts">${can ? `<button class="btn" data-act="bomb">${g}${BOMB_PRICE}</button>` : '<span class="tag">Full</span>'}</div></div>`;
+    }
+    const src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
+    let head = '';
+    if (cat === 'wing' && tier < 2) head = `<p class="note">Wing mounts unlock when your hull evolves into the Brass Corvette at level 3.</p>`;
+    return head + Object.entries(src).map(([id, it]) => {
+      const own = save.own[id], eq = save.load[cat] === id, locked = save.level < it.req, lv = save.lv[id] || 1;
+      let line = '';
+      if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = `Damage ${it.dmg(lv).toFixed(1)} · ${(1 / it.rate(lv)).toFixed(1)} shots/s`;
+      if (cat === 'armor') line = `Blocks ${Math.round(it.dr * 100)}% · speed ×${it.spd} · +${it.hp} shield`;
+      if (cat === 'engine') line = `Speed ×${it.spd}` + (it.regen ? ` · mends ${it.regen}/s` : '');
+      const pips = it.up ? `<span class="pips" aria-label="Level ${lv} of 5">${[1, 2, 3, 4, 5].map(i => `<em class="${i <= lv && own ? 'on' : ''}"></em>`).join('')}</span>` : '';
+      let acts = '';
+      if (locked) acts = `<span class="tag lock">Level ${it.req}</span>`;
+      else if (!own) acts = `<button class="btn" data-act="buy" data-id="${id}" ${save.scrap < it.price ? 'data-poor="1"' : ''}>${g}${it.price}</button>`;
+      else {
+        acts = eq ? '<span class="tag on">Equipped</span>' : `<button class="btn ghost" data-act="equip" data-id="${id}">Equip</button>`;
+        if (it.up && lv < 5) acts += `<button class="btn up" data-act="up" data-id="${id}" ${save.scrap < it.up * lv ? 'data-poor="1"' : ''}>Upgrade ${g}${it.up * lv}</button>`;
+        else if (it.up) acts += '<span class="tag">Max</span>';
+      }
+      const over = {}; over[cat] = id;
+      return `<div class="item${eq ? ' eq' : ''}${locked ? ' locked' : ''}"><img src="${this.preview(over)}" alt=""><div class="info"><b>${it.name}</b><p>${it.desc}</p>${line ? `<small>${line}</small>` : ''}${pips}</div><div class="acts">${acts}</div></div>`;
+    }).join('');
+  },
+  act(a, id) {
+    const cat = this.tab, src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
+    if (a === 'bomb') {
+      if (save.scrap < BOMB_PRICE) return this.deny();
+      save.scrap -= BOMB_PRICE; save.bombs++; AU.play('buy');
+    } else if (a === 'buy') {
+      const it = src[id]; if (save.scrap < it.price || save.level < it.req) return this.deny();
+      save.scrap -= it.price; save.own[id] = 1; if (it.up) save.lv[id] = 1; save.load[cat] = id; AU.play('buy');
+    } else if (a === 'equip') { save.load[cat] = id; AU.play('click'); }
+    else if (a === 'up') {
+      const it = src[id], lv = save.lv[id] || 1, c = it.up * lv; if (save.scrap < c || lv >= 5) return this.deny();
+      save.scrap -= c; save.lv[id] = lv + 1; AU.play('buy');
+      this.bayPuffs.push(...Array.from({ length: 10 }, () => ({ x: 80 + rnd(-30, 30), y: 55 + rnd(-20, 20), r: rnd(2, 5), life: 0.8, vy: -rnd(10, 30), col: '#ffe870' })));
+    }
+    writeSave(); this.renderHangar();
+  },
+  deny() { AU.play('deny'); const s = $('scrapTxt'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },
+
+  bayShip: null, bayKey: '',
+  drawBay() {
+    if (state !== 'hangar') return;
+    const c = $('bay'), g = c.getContext('2d'), w = c.width, h = c.height;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#231710'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2e2018'; for (let y = 0; y < h; y += 16) for (let x = (y / 16 % 2) * 16; x < w; x += 32) g.fillRect(x, y, 16, 16);
+    g.fillStyle = '#4a3424'; for (let y = 8; y < h; y += 16) for (let x = 8; x < w; x += 16) g.fillRect(x, y, 1, 1);
+    for (let x = -h; x < w; x += 12) { g.fillStyle = '#c89a2a'; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 6, h); g.lineTo(x + 12, h - 6); g.lineTo(x + 6, h - 6); g.fill(); }
+    g.fillStyle = '#140c0a'; g.fillRect(0, h - 7, w, 1);
+    const key = JSON.stringify(shipCfg());
+    if (key !== this.bayKey) { this.bayKey = key; this.bayShip = buildShip(shipCfg()); }
+    const s = this.bayShip[Math.floor(time * 24) % 2], z = 2, x = Math.round(w / 2 - s.w * z / 2), y = Math.round(h / 2 - 4 - s.h * z / 2 + Math.sin(time * 2) * 2);
+    g.globalAlpha = 0.35; g.drawImage(s.shadow, x + 8, y + 12, s.w * z, s.h * z); g.globalAlpha = 1;
+    if (Math.random() < 0.3) for (const st of s.stacks) this.bayPuffs.push({ x: w / 2 + st.x * z, y: y + (st.y + s.h / 2) * z + 6, r: 2, life: 0.9, vy: 22, col: save.load.engine === 'aether' ? '#c07aff' : '#e6eaf0' });
+    for (const p of this.bayPuffs) { p.life -= 1 / 60; p.y += p.vy / 60; p.r += 0.08; g.globalAlpha = Math.max(0, p.life) * 0.7; g.fillStyle = p.col; g.fillRect(Math.round(p.x - p.r), Math.round(p.y - p.r), Math.round(p.r * 2), Math.round(p.r * 2)); }
+    g.globalAlpha = 1;
+    g.drawImage(s.img, x, y, s.w * z, s.h * z);
+    this.bayPuffs = this.bayPuffs.filter(p => p.life > 0);
+  },
+
+  // ---------- results ----------
+  showResult(r) {
+    $('rTitle').textContent = r.won ? 'Stage ' + r.stage + ' cleared' : 'Downed';
+    $('rTitle').className = r.won ? '' : 'bad';
+    $('rSub').textContent = r.won ? 'The skies over ' + THEMES[(r.stage - 1) % THEMES.length].name + ' are yours.' : 'Your crew salvaged 60% of the scrap from the wreck.';
+    const g = '<i class="g"></i>';
+    $('rRows').innerHTML = [
+      ['Foes downed', r.kills],
+      ['Scrap collected', g + r.scrap.toLocaleString()],
+      ['Banked', g + r.earned.toLocaleString()],
+      ['Experience', '+' + r.xp + ' xp'],
+      ['Pilot level', save.level + ' · ' + HULLS[tierFor(save.level) - 1].name],
+    ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+    this.show('result');
+  },
+};
+
+// ---------- wiring ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  AU.init(); AU.resume();
+  if (t.dataset.tg) { const k = t.dataset.tg; save[k] = !save[k]; writeSave(); UI.renderToggles(); if (k === 'music' && !save.music) AU.stopMusic(); if (k === 'music' && save.music) AU.startMusic(state === 'play' || state === 'pause' ? (sortie && sortie.phase === 'boss' ? 'boss' : 'stage') : 'menu'); return; }
+  if (t.dataset.tab) { UI.tab = t.dataset.tab; AU.play('click'); UI.renderHangar(); return; }
+  if (t.dataset.act) { UI.act(t.dataset.act, t.dataset.id); return; }
+  switch (t.id) {
+    case 'tPlay': state = 'hangar'; UI.show('hangar'); AU.play('click'); AU.startMusic('menu'); break;
+    case 'tNew':
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to erase progress'; return; }
+      save = defSave(); writeSave(); UI.previewCache.clear(); newTerrain(1); UI.renderTitle(); AU.play('deny'); break;
+    case 'launch': UI.show(null); startSortie(); break;
+    case 'hBack': state = 'title'; newTerrain(save.stage); UI.show('title'); break;
+    case 'pResume': resumeGame(); break;
+    case 'pQuit': state = 'play'; UI.show(null); endSortie(false); break;
+    case 'rHangar': sortie = null; newTerrain(save.stage); state = 'hangar'; UI.show('hangar'); break;
+  }
+});
+
+// ---------- boot ----------
+function boot() {
+  SP = buildSprites();
+  document.documentElement.style.setProperty('--gear', `url(${SP.gear[0].img.toDataURL()})`);
+  fit();
+  newTerrain(save.stage);
+  AU.sfxOn = save.sfx; AU.musicOn = save.music;
+  UI.show('title');
+  document.body.classList.add('ready');
+  requestAnimationFrame(t => { last = t; frame(t); });
+  AU.wantMusic = 'menu';
+}
+Promise.race([
+  (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('8px "Press Start 2P"'), document.fonts.load('20px VT323')]) : Promise.resolve(),
+  new Promise(r => setTimeout(r, 1800)),
+]).catch(() => { }).then(boot);
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
+}
