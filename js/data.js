@@ -1,51 +1,55 @@
 'use strict';
 // ---- Game data: weapons, armour, engines, hulls, enemies ----
 
+// Weapon ids are kept from earlier versions so old saves carry over; names and behaviour are new.
+// req = highest stage reached needed to buy. Levels 3 and 5 change how a weapon behaves, not just its numbers.
 const MAINS = {
-  repeater: { name: 'Brass Repeater', desc: 'Rapid twin slugs. Upgrades add barrels.', price: 0, req: 1, up: 280,
-    rate: l => 0.115 - 0.007 * l, dmg: l => 4 + 1.3 * l },
-  scatter: { name: 'Blunderbuss', desc: 'A roaring fan of grapeshot. Deadly up close.', price: 450, req: 2, up: 230,
-    rate: l => 0.26 - 0.012 * l, dmg: l => 3.2 + 0.9 * l },
-  cannon: { name: 'Steam Cannon', desc: 'Slow, heavy shells that pierce and burst.', price: 1200, req: 4, up: 330,
-    rate: l => 0.46 - 0.025 * l, dmg: l => 22 + 8 * l },
-  tesla: { name: 'Tesla Coil', desc: 'Lightning leaps between foes. Never misses.', price: 2400, req: 6, up: 460,
-    rate: l => 0.17 - 0.008 * l, dmg: l => 10 + 4 * l },
+  repeater: { name: 'Pressure Repeater', desc: 'Hold your line and the stream tightens and speeds up; weave and it sprays wide. Lv3: third barrel. Lv5: full-pressure slugs pierce.',
+    price: 0, req: 1, up: 300, rate: l => 0.12 - 0.006 * l, dmg: l => 4 + 1.2 * l },
+  scatter: { name: 'Grapeshot Blunderbuss', desc: 'Brutal up close, fizzles at range. Pellets shove small foes back and smash small shots. Lv3: more pellets. Lv5: wider blast.',
+    price: 700, req: 2, up: 270, rate: l => 0.34 - 0.014 * l, dmg: l => 5 + 1.4 * l },
+  cannon: { name: 'Steam Lance', desc: 'Builds pressure, then fires a screen-tall piercing beam. A thin trickle while charging. Lv3: wider beam. Lv5: faster charge.',
+    price: 1800, req: 3, up: 380, rate: l => 1.45 - 0.06 * l, dmg: l => 42 + 15 * l },
+  tesla: { name: 'Arc Coil', desc: 'Zaps every foe near your ship, harder the more are close. Near misses charge a chain-lightning discharge. Lv3: wider field. Lv5: bigger discharges.',
+    price: 3600, req: 4, up: 520, rate: l => 0.17 - 0.006 * l, dmg: l => 7 + 3 * l },
 };
 
 const WINGS = {
   none: { name: 'Bare Spars', desc: 'No wing armament.', price: 0, req: 1 },
-  gatling: { name: 'Gatling Pods', desc: 'Rotary guns that hose the flanks.', price: 600, req: 3, up: 200,
-    rate: l => 0.085 - 0.004 * l, dmg: l => 2.2 + 0.8 * l },
-  rockets: { name: 'Seeker Rockets', desc: 'Clockwork-guided rockets hunt their prey.', price: 900, req: 3, up: 260,
-    rate: l => 0.95 - 0.07 * l, dmg: l => 14 + 6 * l },
-  flak: { name: 'Flak Mortars', desc: 'Shells burst into clouds of shrapnel.', price: 1500, req: 5, up: 340,
-    rate: l => 0.85 - 0.05 * l, dmg: l => 6 + 2.5 * l },
+  gatling: { name: 'Gatling Turrets', desc: 'Swivelling pods that track the nearest foe on their side. Lv3: faster traverse. Lv5: twin barrels.',
+    price: 900, req: 2, up: 240, rate: l => 0.11 - 0.005 * l, dmg: l => 2.6 + 0.9 * l },
+  rockets: { name: 'Rocket Salvo', desc: 'Volleys of homing rockets that burst on impact. Great against crowds. Lv5: six-rocket salvos.',
+    price: 1350, req: 3, up: 300, rate: l => 1.7 - 0.08 * l, dmg: l => 12 + 5 * l },
+  flak: { name: 'Clockwork Drones', desc: 'Two drones trail your wake and copy your main gun at reduced power. Lv3/Lv5: stronger copies.',
+    price: 2250, req: 4, up: 400, rate: l => 1, dmg: l => 0.25 + 0.05 * l },
+  cog: { name: 'Cog Shield', desc: 'A spinning cog orbits the hull, blocking shots and grinding foes. Lv3: two cogs. Lv5: three.',
+    price: 1800, req: 3, up: 320, rate: l => 0.2, dmg: l => 5 + 2 * l },
 };
 
 const ARMORS = {
   canvas: { name: 'Tarred Canvas', desc: 'Light and quick. Stops very little.', price: 0, req: 1, dr: 0, spd: 1.1, hp: 0 },
-  iron: { name: 'Riveted Iron', desc: 'Cheap, heavy, dependable.', price: 700, req: 2, dr: 0.18, spd: 0.95, hp: 25 },
-  brass: { name: 'Brass Plate', desc: 'Polished plate with balanced weight.', price: 1900, req: 5, dr: 0.3, spd: 1.0, hp: 45 },
-  scale: { name: 'Dragonscale', desc: 'Forged from wyrm hide. Light as silk.', price: 4500, req: 9, dr: 0.42, spd: 1.08, hp: 70 },
+  iron: { name: 'Riveted Iron', desc: 'Cheap, heavy, dependable.', price: 1050, req: 2, dr: 0.18, spd: 0.95, hp: 25 },
+  brass: { name: 'Brass Plate', desc: 'Polished plate with balanced weight.', price: 2850, req: 4, dr: 0.3, spd: 1.0, hp: 45 },
+  scale: { name: 'Dragonscale', desc: 'Forged from wyrm hide. Light as silk.', price: 6750, req: 6, dr: 0.42, spd: 1.08, hp: 70 },
 };
 
 const ENGINES = {
   coal: { name: 'Coal Boiler', desc: 'One stack of honest steam.', price: 0, req: 1, spd: 1, regen: 0 },
-  twin: { name: 'Twin Boilers', desc: 'Double the pressure: faster, and slowly mends the shield.', price: 950, req: 4, spd: 1.2, regen: 0.4 },
-  aether: { name: 'Aether Turbine', desc: 'A glowing core. Faster, and slowly mends the shield.', price: 3400, req: 8, spd: 1.32, regen: 1.2 },
+  twin: { name: 'Twin Boilers', desc: 'Double the pressure: faster, and slowly mends the shield.', price: 1400, req: 3, spd: 1.2, regen: 0.4 },
+  aether: { name: 'Aether Turbine', desc: 'A glowing core. Faster, and slowly mends the shield.', price: 5100, req: 6, spd: 1.32, regen: 1.2 },
 };
 
+// Hulls are bought in the hangar (no XP levels). hp is shield added on top of the 80 base.
 const HULLS = [
-  { name: 'Cinder Skiff', lvl: 1 },
-  { name: 'Brass Corvette', lvl: 3 },
-  { name: 'Iron Frigate', lvl: 7 },
-  { name: 'Crimson Dreadnought', lvl: 12 },
+  { name: 'Cinder Skiff', price: 0, req: 1, hp: 0, note: 'A patched-up starter skiff.' },
+  { name: 'Brass Corvette', price: 1500, req: 2, hp: 25, note: 'Adds wing mounts for a wing weapon.' },
+  { name: 'Iron Frigate', price: 5000, req: 4, hp: 55, note: 'Heavier frame, deeper bomb racks.' },
+  { name: 'Crimson Dreadnought', price: 14000, req: 6, hp: 90, note: 'Unlocks Masterwork weapon levels 6-8.' },
 ];
+const BASE_HP = 80;
 
 // player hitbox per hull tier: body-shaped oval [half-width, half-height] covering fuselage and inner wings
 const HITBOX = [[6, 10], [7, 11], [9, 13], [10, 14]];
-const tierFor = l => (l >= 12 ? 4 : l >= 7 ? 3 : l >= 3 ? 2 : 1);
-const xpNeed = l => Math.round(110 * Math.pow(l, 1.7));
 const bombPrice = stage => 100 + 30 * stage;
 const bombCap = tier => 2 + tier;
 const WAVES = 5;
@@ -53,12 +57,12 @@ const WAVES = 5;
 // Weapon levels 1-5 are normal upgrades; 6-8 are Masterwork levels, unlocked on the tier-4 hull.
 // Masterwork keeps the level-5 fire rate and adds +12% damage per level.
 const maxLvFor = tier => (tier >= 4 ? 8 : 5);
-const upCost = (it, lv) => Math.round(lv < 5 ? it.up * lv : it.up * lv * 1.5);
+const upCost = (it, lv) => Math.round(it.up * 1.8 * Math.pow(lv, 1.3) * (lv < 5 ? 1 : 1.5));
 const wDmg = (it, lv) => (lv <= 5 ? it.dmg(lv) : it.dmg(5) * (1 + 0.12 * (lv - 5)));
 const wRate = (it, lv) => it.rate(Math.min(5, lv));
 
-// Reinforced frame: +10 shield per rank, 800 scrap x rank, 10 ranks.
-const REINF_MAX = 10, reinfCost = r => 800 * r;
+// Reinforced frame: +10 shield per rank, 1200 scrap x rank, 10 ranks.
+const REINF_MAX = 10, reinfCost = r => 1200 * r;
 
 // Difficulty modes built around Normal.
 const DIFFS = {
@@ -68,17 +72,17 @@ const DIFFS = {
 };
 
 const ETYPES = {
-  gyro: { hp: 12, rx: 7, ry: 7, scrap: 4, xp: 5, fire: 2.6 },
-  hornet: { hp: 9, rx: 6, ry: 8, scrap: 5, xp: 5, fire: 0 },
-  wyrm: { hp: 26, rx: 10, ry: 9, scrap: 9, xp: 10, fire: 2.2 },
-  drake: { hp: 150, rx: 17, ry: 14, scrap: 35, xp: 45, fire: 2.2 },
-  gunship: { hp: 95, rx: 14, ry: 12, scrap: 25, xp: 32, fire: 2.1 },
-  zeppelin: { hp: 420, rx: 15, ry: 28, scrap: 80, xp: 100, fire: 2.8 },
-  strider: { hp: 50, rx: 9, ry: 9, scrap: 15, xp: 18, fire: 1.9, ground: 1 },
-  bunker: { hp: 70, rx: 9, ry: 9, scrap: 14, xp: 16, fire: 2.5, ground: 1 },
-  colossus: { hp: 1700, rx: 38, ry: 26, scrap: 450, xp: 400, boss: 1 },
-  elder: { hp: 1600, rx: 34, ry: 24, scrap: 450, xp: 400, boss: 1 },
-  clockwyrm: { hp: 1900, rx: 34, ry: 24, scrap: 500, xp: 450, boss: 1 },
+  gyro: { hp: 12, rx: 7, ry: 7, scrap: 3, fire: 2.6 },
+  hornet: { hp: 9, rx: 6, ry: 8, scrap: 3, fire: 0 },
+  wyrm: { hp: 26, rx: 10, ry: 9, scrap: 6, fire: 2.2 },
+  drake: { hp: 150, rx: 17, ry: 14, scrap: 23, fire: 2.2 },
+  gunship: { hp: 95, rx: 14, ry: 12, scrap: 16, fire: 2.1 },
+  zeppelin: { hp: 420, rx: 15, ry: 28, scrap: 52, fire: 2.8 },
+  strider: { hp: 50, rx: 9, ry: 9, scrap: 10, fire: 1.9, ground: 1 },
+  bunker: { hp: 70, rx: 9, ry: 9, scrap: 9, fire: 2.5, ground: 1 },
+  colossus: { hp: 1700, rx: 38, ry: 26, scrap: 292, boss: 1 },
+  elder: { hp: 1600, rx: 34, ry: 24, scrap: 292, boss: 1 },
+  clockwyrm: { hp: 1900, rx: 34, ry: 24, scrap: 325, boss: 1 },
 };
 const BOSS_NAMES = { colossus: 'BRASS COLOSSUS', elder: 'ELDER WYRM', clockwyrm: 'CLOCKWORK DRAGON' };
 const BOSS_ORDER = ['colossus', 'elder', 'clockwyrm'];

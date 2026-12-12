@@ -16,7 +16,7 @@ const UI = {
 
   // ---------- title ----------
   renderTitle() {
-    const fresh = save.level === 1 && save.stage === 1 && save.scrap === 0 && save.xp === 0;
+    const fresh = save.hull === 1 && save.stage === 1 && save.best === 1 && save.scrap === 0;
     $('tPlay').textContent = fresh ? 'Take flight' : 'Continue · Stage ' + save.stage;
     $('tNew').hidden = fresh;
     $('tNew').textContent = 'New game';
@@ -47,12 +47,10 @@ const UI = {
     return u;
   },
   renderHangar() {
-    const tier = tierFor(save.level), hull = HULLS[tier - 1], next = HULLS[tier];
+    const tier = save.hull, hull = HULLS[tier - 1], next = HULLS[tier];
     $('hullName').textContent = hull.name;
-    $('lvlLine').textContent = 'Level ' + save.level + (next ? ' · ' + next.name + ' at level ' + next.lvl : ' · Final hull');
+    $('lvlLine').textContent = 'Stage ' + save.stage + (next ? ' · next hull: ' + next.name : ' · Final hull');
     $('scrapTxt').innerHTML = '<i class="g"></i>' + save.scrap.toLocaleString();
-    $('xpFill').style.width = Math.round(save.xp / xpNeed(save.level) * 100) + '%';
-    $('xpTxt').textContent = save.xp + ' / ' + xpNeed(save.level) + ' xp';
     const st = stats(), dps = dpsOf(save.load);
     const bars = [
       ['Boss DPS', Math.round(dps.boss), dps.boss / 800],
@@ -62,7 +60,7 @@ const UI = {
       ['Shield', st.maxHp, st.maxHp / 430],
     ];
     $('stats').innerHTML = bars.map(([n, v, f]) => `<div class="st"><span>${n}</span><b>${v}</b><i><u style="width:${Math.round(clamp(f, 0.04, 1) * 100)}%"></u></i></div>`).join('');
-    const tabs = [['main', 'Main gun'], ['wing', 'Wings'], ['armor', 'Plating'], ['engine', 'Boiler'], ['bombs', 'Refit']];
+    const tabs = [['hull', 'Hull'], ['main', 'Main gun'], ['wing', 'Wings'], ['armor', 'Plating'], ['engine', 'Boiler'], ['bombs', 'Refit']];
     $('tabs').innerHTML = tabs.map(([k, n]) => `<button class="tab" data-tab="${k}" aria-selected="${this.tab === k}">${n}</button>`).join('');
     $('list').innerHTML = this.renderList(tier);
     const th = THEMES[(save.stage - 1) % THEMES.length];
@@ -70,6 +68,17 @@ const UI = {
   },
   renderList(tier) {
     const cat = this.tab, g = '<i class="g"></i>';
+    if (cat === 'hull') {
+      return HULLS.map((h, i) => {
+        const t = i + 1, own = save.hull >= t, nextUp = t === save.hull + 1, locked = save.best < h.req;
+        let acts;
+        if (own) acts = t === save.hull ? '<span class="tag on">Flying</span>' : '<span class="tag">Outgrown</span>';
+        else if (!nextUp) acts = `<span class="tag lock">${g}${h.price.toLocaleString()}</span>`;
+        else if (locked) acts = `<span class="tag lock">Stage ${h.req}</span>`;
+        else acts = `<button class="btn" data-act="hull" ${save.scrap < h.price ? 'data-poor="1"' : ''}>${g}${h.price.toLocaleString()}</button>`;
+        return `<div class="item${t === save.hull ? ' eq' : ''}${!own && (locked || !nextUp) ? ' locked' : ''}"><img src="${this.preview({ tier: t })}" alt=""><div class="info"><b>${h.name}</b><p>${h.note}</p><small>+${h.hp} shield · ${bombCap(t)} bomb racks</small></div><div class="acts">${acts}</div></div>`;
+      }).join('');
+    }
     if (cat === 'bombs') {
       const cap = bombCap(tier), can = save.bombs < cap;
       return `<div class="item"><img src="${SP.bombIcon.img.toDataURL()}" alt=""><div class="info"><b>Aether bombs</b><p>Tap the bomb dial in flight to wipe every shot from the sky and scorch all foes.</p><small>Carrying ${save.bombs} of ${cap} · capacity grows with your hull</small></div>
@@ -79,17 +88,17 @@ const UI = {
     }
     const src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
     let head = '';
-    if (cat === 'wing' && tier < 2) head = `<p class="note">Wing mounts unlock when your hull evolves into the Brass Corvette at level 3.</p>`;
+    if (cat === 'wing' && tier < 2) head = `<p class="note">Wing mounts need the Brass Corvette hull or better (Hull tab).</p>`;
     return head + Object.entries(src).map(([id, it]) => {
-      const own = save.own[id], eq = save.load[cat] === id, locked = save.level < it.req, lv = save.lv[id] || 1;
+      const own = save.own[id], eq = save.load[cat] === id, locked = save.best < it.req, lv = save.lv[id] || 1;
       let line = '';
-      if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = `Damage ${wDmg(it, lv).toFixed(1)} · ${(1 / wRate(it, lv)).toFixed(1)} shots/s`;
+      if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = this.wline(id, it, lv);
       if (cat === 'armor') line = `Blocks ${Math.round(it.dr * 100)}% · speed ×${it.spd} · +${it.hp} shield`;
       if (cat === 'engine') line = `Speed ×${it.spd}` + (it.regen ? ` · mends ${it.regen}/s` : '');
       const mx = maxLvFor(tier);
       const pips = it.up ? `<span class="pips" aria-label="Level ${lv} of ${mx}">${Array.from({ length: mx }, (_, k) => k + 1).map(i => `<em class="${i <= lv && own ? 'on' : ''}${i > 5 ? ' mw' : ''}"></em>`).join('')}</span>` : '';
       let acts = '';
-      if (locked) acts = `<span class="tag lock">Level ${it.req}</span>`;
+      if (locked) acts = `<span class="tag lock">Stage ${it.req}</span>`;
       else if (!own) acts = `<button class="btn" data-act="buy" data-id="${id}" ${save.scrap < it.price ? 'data-poor="1"' : ''}>${g}${it.price}</button>`;
       else {
         acts = eq ? '<span class="tag on">Equipped</span>' : `<button class="btn ghost" data-act="equip" data-id="${id}">Equip</button>`;
@@ -104,22 +113,40 @@ const UI = {
     const cat = this.tab, src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
     if (a === 'bomb') {
       const c = bombPrice(save.stage);
-      if (save.scrap < c || save.bombs >= bombCap(tierFor(save.level))) return this.deny();
+      if (save.scrap < c || save.bombs >= bombCap(save.hull)) return this.deny();
       save.scrap -= c; save.bombs++; AU.play('buy');
+    } else if (a === 'hull') {
+      const h = HULLS[save.hull]; if (!h || save.scrap < h.price || save.best < h.req) return this.deny();
+      save.scrap -= h.price; save.hull++; AU.play('level');
     } else if (a === 'reinf') {
       const r = (save.reinf || 0) + 1, c = reinfCost(r);
       if (save.scrap < c || r > REINF_MAX) return this.deny();
       save.scrap -= c; save.reinf = r; AU.play('buy');
     } else if (a === 'buy') {
-      const it = src[id]; if (save.scrap < it.price || save.level < it.req) return this.deny();
+      const it = src[id]; if (save.scrap < it.price || save.best < it.req) return this.deny();
       save.scrap -= it.price; save.own[id] = 1; if (it.up) save.lv[id] = 1; save.load[cat] = id; AU.play('buy');
     } else if (a === 'equip') { save.load[cat] = id; AU.play('click'); }
     else if (a === 'up') {
-      const it = src[id], lv = save.lv[id] || 1, c = upCost(it, lv); if (save.scrap < c || lv >= maxLvFor(tierFor(save.level))) return this.deny();
+      const it = src[id], lv = save.lv[id] || 1, c = upCost(it, lv); if (save.scrap < c || lv >= maxLvFor(save.hull)) return this.deny();
       save.scrap -= c; save.lv[id] = lv + 1; AU.play('buy');
       this.bayPuffs.push(...Array.from({ length: 10 }, () => ({ x: 80 + rnd(-30, 30), y: 55 + rnd(-20, 20), r: rnd(2, 5), life: 0.8, vy: -rnd(10, 30), col: '#ffe870' })));
     }
     writeSave(); this.renderHangar();
+  },
+  // one-line stats for a weapon at a level
+  wline(id, it, lv) {
+    const d = wDmg(it, lv), r = wRate(it, lv), c = Math.min(5, lv);
+    switch (id) {
+      case 'repeater': return `${c < 3 ? 2 : 3} slugs × ${d.toFixed(1)} · ${(1 / r).toFixed(1)}-${(1 / (r * 0.65)).toFixed(1)} volleys/s`;
+      case 'scatter': return `${6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0)} pellets × ${d.toFixed(1)} (up to ×1.6 point-blank) · ${(1 / r).toFixed(1)}/s`;
+      case 'cannon': return `Beam ${Math.round(d)} every ${(r * (c >= 5 ? 0.85 : 1)).toFixed(2)}s · pierces everything`;
+      case 'tesla': return `Zap ${d.toFixed(1)} per foe nearby · ${(1 / r).toFixed(1)}/s · discharge ${Math.round(d * (c >= 5 ? 8 : 5))}`;
+      case 'gatling': return `${d.toFixed(1)} per shot · ${(1 / r).toFixed(1)} shots/s${c >= 5 ? ' ×2 barrels' : ''}`;
+      case 'rockets': return `${c >= 5 ? 6 : 4} rockets × ${Math.round(d)} + splash · every ${r.toFixed(2)}s`;
+      case 'flak': return `Drones copy your main gun at ${Math.round(d * 100)}% each`;
+      case 'cog': return `${c >= 5 ? 3 : c >= 3 ? 2 : 1} cog${c >= 3 ? 's' : ''} · grinds ${Math.round(d)} per tick · blocks shots`;
+    }
+    return '';
   },
   deny() { AU.play('deny'); const s = $('scrapTxt'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); },
 
@@ -154,8 +181,7 @@ const UI = {
       ['Foes downed', r.kills],
       ['Scrap collected', g + r.scrap.toLocaleString()],
       ['Banked', g + r.earned.toLocaleString()],
-      ['Experience', '+' + r.xp + ' xp'],
-      ['Pilot level', save.level + ' · ' + HULLS[tierFor(save.level) - 1].name],
+      ['Hull', HULLS[save.hull - 1].name],
     ].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
     this.show('result');
   },

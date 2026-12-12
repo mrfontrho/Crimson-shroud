@@ -9,49 +9,58 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const pick = a => a[(Math.random() * a.length) | 0];
 
 let SP; // sprite bank
+const SKEY = 'crimsonShroud.save.v1'; // declared before loadSave() runs
 let save = loadSave();
 let state = 'title';
 let terrain, scroll = 0, scrollSpd = 26, time = 0;
 let player = null, pShip = null, pst = null, sortie = null;
-let bullets = [], ebullets = [], enemies = [], pickups = [], fx = [], texts = [], clouds = [], arcs = [];
+let beams = [], bullets = [], ebullets = [], enemies = [], pickups = [], fx = [], texts = [], clouds = [], arcs = [];
 let shake = 0, flash = 0, banner = null;
 const keys = {};
 
 // ---------- save ----------
-const SKEY = 'crimsonShroud.save.v1';
 function defSave() {
-  return { v: 1, scrap: 0, xp: 0, level: 1, stage: 1, best: 1, bombs: 2, sfx: true, music: true, diff: 'normal', reinf: 0,
+  return { v: 2, scrap: 0, stage: 1, best: 1, hull: 1, bombs: 1, sfx: true, music: true, diff: 'normal', reinf: 0,
     own: { repeater: 1, none: 1, canvas: 1, coal: 1 }, lv: { repeater: 1 },
     load: { main: 'repeater', wing: 'none', armor: 'canvas', engine: 'coal' } };
 }
 function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.v === 1) { const d = defSave(); return Object.assign(d, s, { own: Object.assign(d.own, s.own), lv: Object.assign(d.lv, s.lv), load: Object.assign(d.load, s.load) }); } } catch (e) { }
+  try {
+    const s = JSON.parse(localStorage.getItem(SKEY));
+    if (s && (s.v === 1 || s.v === 2)) {
+      // v1 saves had XP levels; the hull they had earned becomes a hull they own
+      if (s.v === 1) { const l = s.level || 1; s.hull = l >= 12 ? 4 : l >= 7 ? 3 : l >= 3 ? 2 : 1; delete s.level; delete s.xp; s.v = 2; }
+      const d = defSave(); return Object.assign(d, s, { own: Object.assign(d.own, s.own), lv: Object.assign(d.lv, s.lv), load: Object.assign(d.load, s.load) });
+    }
+  } catch (e) { }
   return defSave();
 }
 function writeSave() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) { } }
 
 // ---------- derived stats ----------
 function shipCfg(over = {}) {
-  const tier = tierFor(save.level), L = Object.assign({}, save.load, over);
+  const tier = over.tier || save.hull, L = Object.assign({}, save.load, over);
   return { tier, main: L.main, wing: tier >= 2 ? L.wing : 'none', armor: L.armor, engine: L.engine, mainLv: save.lv[L.main] || 1 };
 }
 function stats(over = {}) {
-  const L = Object.assign({}, save.load, over), a = ARMORS[L.armor], e = ENGINES[L.engine], tier = tierFor(save.level);
-  return { maxHp: Math.round(110 + (save.level - 1) * 8 + a.hp + (tier - 1) * 30 + (save.reinf || 0) * 10), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier, hb: HITBOX[tier - 1] };
+  const L = Object.assign({}, save.load, over), a = ARMORS[L.armor], e = ENGINES[L.engine], tier = over.tier || save.hull;
+  return { maxHp: Math.round(BASE_HP + HULLS[tier - 1].hp + a.hp + (save.reinf || 0) * 10), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier, hb: HITBOX[tier - 1] };
 }
-// returns { boss, swarm }: single-target DPS vs a boss, and effective DPS into a crowd (pierce, splash, chains)
+// returns { boss, swarm }: rough single-target DPS vs a boss, and effective DPS into a crowd
 function dpsOf(L) {
-  const lm = save.lv[L.main] || 1, M = MAINS[L.main], c = Math.min(5, lm), base = wDmg(M, lm) / wRate(M, lm);
+  const lm = save.lv[L.main] || 1, M = MAINS[L.main], c = Math.min(5, lm), dm = wDmg(M, lm), rt = wRate(M, lm);
   let b = 0, w = 0;
-  if (L.main === 'repeater') { b = w = (lm < 3 ? 2 : 3) * base; }
-  if (L.main === 'scatter') { b = (4 + c) * base * 0.7; w = (4 + c) * base * 0.6; }
-  if (L.main === 'cannon') { const n = lm >= 3 ? 2 : 1; b = n * base; w = n * base * (1.4 + 0.15 * (c >> 1)); }
-  if (L.main === 'tesla') { b = base; w = (1 + 0.3 * c) * base; }
-  if (tierFor(save.level) >= 2 && L.wing !== 'none') {
-    const lw = save.lv[L.wing] || 1, Wg = WINGS[L.wing], wb = wDmg(Wg, lw) / wRate(Wg, lw);
-    if (L.wing === 'gatling') { b += wb; w += wb; }
-    if (L.wing === 'rockets') { b += 2 * wb; w += 2 * wb; }
-    if (L.wing === 'flak') { b += 2 * 8 * wb * 0.2; w += 2 * 8 * wb * 0.3; }
+  if (L.main === 'repeater') { b = w = (c < 3 ? 2 : 3) * dm / (rt * 0.8); }
+  if (L.main === 'scatter') { const n = 6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0); b = n * dm * 0.6 / rt; w = n * dm * 0.8 / rt; }
+  if (L.main === 'cannon') { const T = rt * (c >= 5 ? 0.85 : 1), tr = (2 + c) / 0.22; b = dm / T + tr; w = 2.2 * dm / T + tr; }
+  if (L.main === 'tesla') { b = 0.6 * dm / rt; w = 3 * dm / rt; }
+  const tier = L.tier || save.hull;
+  if (tier >= 2 && L.wing && L.wing !== 'none') {
+    const lw = save.lv[L.wing] || 1, Wg = WINGS[L.wing], cw = Math.min(5, lw), wd = wDmg(Wg, lw), wr = wRate(Wg, lw);
+    if (L.wing === 'gatling') { const g = wd / wr * (cw >= 5 ? 2 : 1); b += g; w += g; }
+    if (L.wing === 'rockets') { const g = (cw >= 5 ? 6 : 4) * wd / wr; b += g; w += g * 1.5; }
+    if (L.wing === 'flak') { b += b * 2 * wd * 0.7; w += w * 2 * wd * 0.7; }
+    if (L.wing === 'cog') { w += (cw >= 5 ? 3 : cw >= 3 ? 2 : 1) * wd / 0.2 * 0.3; }
   }
   return { boss: b, swarm: w };
 }
@@ -74,11 +83,12 @@ function startSortie() {
   newTerrain(st);
   pst = stats();
   pShip = buildShip(shipCfg());
-  player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, hitT: 0, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0 };
-  sortie = { stage: st, wave: 0, phase: 'intro', t: 2.6, waveT: 0, spawnT: 0, kills: 0, scrap: 0, xp: 0, bombs: save.bombs,
+  player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, hitT: 0, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0,
+    press: 0, lx: W / 2, charge: 0, arcG: 0, cogA: 0, cogT: 0, trail: [] };
+  sortie = { stage: st, wave: 0, phase: 'intro', t: 2.6, waveT: 0, spawnT: 0, kills: 0, scrap: 0, bombs: save.bombs,
     boss: null, diff: 1 + 0.45 * Math.min(st - 1, 9) + 0.25 * Math.max(0, st - 10), bs: Math.min(1.8, 1.1 + 0.08 * (st - 1)) * D.bs,
     dm: (1 + 0.1 * (st - 1)) * D.dmg, fire: D.fire, extra: D.extra, D, graze: 0, od: 0, rageSaid: false, lowWarn: 0 };
-  bullets = []; ebullets = []; enemies = []; pickups = []; fx = []; texts = []; arcs = [];
+  beams = []; bullets = []; ebullets = []; enemies = []; pickups = []; fx = []; texts = []; arcs = [];
   banner = { big: 'STAGE ' + st, sub: THEMES[(st - 1) % THEMES.length].name.toUpperCase(), life: 2.6 };
   state = 'play';
   AU.startMusic('stage');
@@ -93,26 +103,7 @@ function endSortie(won) {
   writeSave();
   state = 'result';
   AU.startMusic('menu');
-  UI.showResult({ won, stage: S.stage, kills: S.kills, scrap: S.scrap, earned, xp: S.xp, salv: S.D.salv });
-}
-
-function gainXP(n) {
-  if (!sortie) return;
-  n = Math.round(n); sortie.xp += n; save.xp += n;
-  const oldTier = tierFor(save.level);
-  let up = false;
-  while (save.xp >= xpNeed(save.level)) { save.xp -= xpNeed(save.level); save.level++; up = true; }
-  if (up) {
-    const nt = tierFor(save.level);
-    pst = stats(); player.hp = Math.min(pst.maxHp, player.hp + pst.maxHp * 0.3);
-    if (nt !== oldTier) {
-      pShip = buildShip(shipCfg());
-      banner = { big: 'HULL EVOLVED', sub: HULLS[nt - 1].name.toUpperCase(), life: 2.6 };
-      ring(player.x, player.y, '#ffe870');
-    } else banner = { big: 'LEVEL ' + save.level, sub: 'SHIELDS REINFORCED', life: 2 };
-    AU.play('level');
-    writeSave();
-  }
+  UI.showResult({ won, stage: S.stage, kills: S.kills, scrap: S.scrap, earned, salv: S.D.salv });
 }
 
 // ---------- spawning ----------
@@ -170,13 +161,13 @@ function spawnBoss() {
 // Enemy projectiles. Collision radius (r) sits a little inside the visible core so a hit always looks like a hit.
 // dmg is per-type base damage; halo is a soft glow drawn underneath so shots read against busy terrain.
 const EB = {
-  orb: { r: 3, dmg: 12, halo: '#ffb040' },   // brass shot: drones, walkers
-  rivet: { r: 2.5, dmg: 10, halo: '#ffe0a0' }, // fast hot rivet: gunships, bunkers
-  cog: { r: 4.5, dmg: 17, halo: '#ffd060' },  // slow spinning cog: zeppelins, Colossus
-  big: { r: 4.5, dmg: 20, halo: '#ff5040' },  // heavy shell: boss aimed shots
-  fire: { r: 3, dmg: 14, halo: '#ff6020' },   // dragonfire
-  ember: { r: 2.5, dmg: 9, halo: '#ff9030' }, // drifting embers: Elder Wyrm rain
-  bolt: { r: 3, dmg: 13, halo: '#c07aff' },   // aether bolt: Clockwork Dragon
+  orb: { r: 3, dmg: 14, halo: '#ffb040' },   // brass shot: drones, walkers
+  rivet: { r: 2.5, dmg: 11.5, halo: '#ffe0a0' }, // fast hot rivet: gunships, bunkers
+  cog: { r: 4.5, dmg: 19.5, halo: '#ffd060' },  // slow spinning cog: zeppelins, Colossus
+  big: { r: 4.5, dmg: 23, halo: '#ff5040' },  // heavy shell: boss aimed shots
+  fire: { r: 3, dmg: 16, halo: '#ff6020' },   // dragonfire
+  ember: { r: 2.5, dmg: 10.5, halo: '#ff9030' }, // drifting embers: Elder Wyrm rain
+  bolt: { r: 3, dmg: 15, halo: '#c07aff' },   // aether bolt: Clockwork Dragon
 };
 function eb(x, y, vx, vy, kind = 'orb') { const s = sortie.bs; ebullets.push({ x, y, vx: vx * s, vy: vy * s, kind, r: EB[kind].r, t: 0, ph: Math.random() * 6.28 }); }
 function aimFrom(x, y, spd, spread = 0, kind) { const a = Math.atan2(player.y - y, player.x - x) + spread; eb(x, y, Math.cos(a) * spd, Math.sin(a) * spd, kind); }
@@ -236,39 +227,81 @@ function nearestEnemy(x, y, range, skip) {
   for (const e of enemies) { if (e.hp <= 0 || e.y < -10 || e.y > H + 10 || (skip && skip.has(e))) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; } }
   return best;
 }
-function fireMain() {
-  const m = save.load.main, lv = save.lv[m] || 1, c = Math.min(5, lv), M = MAINS[m], fr = pShip[0], nx = player.x + fr.nose.x, ny = player.y + fr.nose.y, dmg = wDmg(M, lv);
+// The main gun. Origin and power multiplier let the Clockwork Drones reuse it.
+function fireMain(ox, oy, mult = 1, drone = false) {
+  const m = save.load.main, lv = save.lv[m] || 1, c = Math.min(5, lv), M = MAINS[m], dmg = wDmg(M, lv) * mult;
   if (m === 'repeater') {
-    const n = lv < 3 ? 2 : 3, sp = n === 2 ? 6 : 5;
-    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2); pb(nx + o * sp, ny, o * 12, -380, dmg, 'slug'); }
-    AU.play('shoot');
-  } else if (m === 'scatter') {
-    const n = 4 + c;
-    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 0.45 + rnd(-0.04, 0.04), s = rnd(280, 330); pb(nx, ny, Math.cos(a) * s, Math.sin(a) * s, dmg, 'pellet', { life: 1.0 }); }
-    AU.play('cannon');
-  } else if (m === 'cannon') {
-    const xs = lv >= 3 ? [-3, 3] : [0];
-    for (const o of xs) pb(nx + o, ny, 0, -270, dmg, 'shell', { pierce: 1 + (c >> 1), r: 3, hit: new Set() });
-    AU.play('cannon');
-  } else if (m === 'tesla') {
-    let src = { x: nx, y: ny }, t = nearestEnemy(nx, ny - 30, 240);
-    if (!t && sortie.boss && sortie.boss.hp > 0 && sortie.boss.y > 0) t = sortie.boss;
-    const hit = new Set();
-    if (!t) { arcs.push({ pts: jag(nx, ny, nx + rnd(-20, 20), ny - rnd(30, 50)), life: 0.07 }); return; }
-    for (let k = 0; k <= c && t; k++) {
-      arcs.push({ pts: jag(src.x, src.y, t.x, t.y), life: 0.09 });
-      damage(t, dmg); hit.add(t); src = t; t = nearestEnemy(t.x, t.y, 80, hit);
+    // pressure: 0 while weaving (wide spray), 1 when holding a line (tight, fast, hot)
+    const n = c < 3 ? 2 : 3, p = player.press, spread = 0.025 + (1 - p) * 0.17, full = p > 0.9;
+    for (let i = 0; i < n; i++) {
+      const o = i - (n - 1) / 2, a = -Math.PI / 2 + o * spread + rnd(-1, 1) * (1 - p) * 0.06;
+      pb(ox + o * 5, oy, Math.cos(a) * 400, Math.sin(a) * 400, dmg * (full ? 1.15 : 1), full ? 'slugP' : 'slug', c >= 5 && full ? { pierce: 1, hit: new Set() } : {});
     }
-    AU.play('zap');
+    if (!drone) AU.play('shoot');
+  } else if (m === 'scatter') {
+    const n = 6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0), wd = c >= 5 ? 0.95 : 0.72;
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * wd + rnd(-0.05, 0.05), s = rnd(300, 360); pb(ox, oy, Math.cos(a) * s, Math.sin(a) * s, dmg, 'pellet', { life: 0.42, r: 2.5 }); }
+    if (!drone) AU.play('cannon');
+  } else if (m === 'cannon') {
+    pb(ox, oy, 0, -420, (2 + c) * mult, 'slug'); // trickle while the lance charges
+  } else if (m === 'tesla') arcField(ox, oy, dmg, c, drone);
+}
+function fireBeam(x, y, dmg, w) {
+  beams.push({ x, y, w, life: 0.24, max: 0.24 });
+  for (const e of enemies) if (e.hp > 0 && e.y < y + 4 && e.y > -30 && Math.abs(e.x - x) < e.rx + w / 2) { damage(e, dmg); sparks(e.x, e.y + e.ry * 0.5, 3, '#bff0ff'); }
+  shake = Math.max(shake, 2);
+}
+function arcField(ox, oy, dmg, c, drone) {
+  const R = (c >= 3 ? 86 : 68) * (drone ? 0.6 : 1);
+  const near = enemies.filter(e => e.hp > 0 && e.y > -10 && Math.hypot(e.x - ox, e.y - oy) - Math.max(e.rx, e.ry) < R).slice(0, 6);
+  if (near.length) {
+    const k = 1 + 0.2 * (near.length - 1);
+    for (const e of near) { arcs.push({ pts: jag(ox, oy, e.x, e.y), life: 0.08 }); damage(e, dmg * k); }
+    if (!drone) AU.play('zap');
+    return;
   }
+  // nothing close: a weaker bolt reaches for the nearest foe ahead (or the boss)
+  let t = nearestEnemy(ox, oy - 40, 260);
+  if (!t && sortie.boss && sortie.boss.hp > 0 && sortie.boss.y > 0) t = sortie.boss;
+  if (t) { arcs.push({ pts: jag(ox, oy, t.x, t.y + (t.boss ? t.ry * 0.6 : 0)), life: 0.07 }); damage(t, dmg * 0.6); if (!drone) AU.play('zap'); }
+  else arcs.push({ pts: jag(ox, oy, ox + rnd(-20, 20), oy - rnd(30, 50)), life: 0.06 });
+}
+// Arc Coil discharge: chain lightning through up to 6 foes anywhere on screen
+function arcDischarge() {
+  const lv = save.lv.tesla || 1, c = Math.min(5, lv), dmg = wDmg(MAINS.tesla, lv) * (c >= 5 ? 8 : 5);
+  let src = { x: player.x, y: player.y - 10 }; const hit = new Set();
+  for (let k = 0; k < 6; k++) {
+    let t = nearestEnemy(src.x, src.y, 400, hit);
+    if (!t && sortie.boss && sortie.boss.hp > 0 && !hit.has(sortie.boss) && sortie.boss.y > 0) t = sortie.boss;
+    if (!t) break;
+    arcs.push({ pts: jag(src.x, src.y, t.x, t.y), life: 0.2 }); damage(t, dmg); hit.add(t); src = t;
+  }
+  ring(player.x, player.y, '#6ad8ff', 50); ftext(player.x, player.y - 18, 'DISCHARGE', '#6ad8ff'); AU.play('od');
 }
 function fireWing() {
   const w = save.load.wing; if (pst.tier < 2 || w === 'none') return;
-  const lv = save.lv[w] || 1, Wg = WINGS[w], dmg = wDmg(Wg, lv), wm = pShip[0].wings;
-  if (w === 'gatling') { player.wa ^= 1; const m = wm[player.wa]; pb(player.x + m.x, player.y + m.y, m.x > 0 ? -12 : 12, -400, dmg, 'slug'); }
-  if (w === 'rockets') { for (const m of wm) pb(player.x + m.x, player.y + m.y, m.x > 0 ? 60 : -60, -60, dmg, 'rocket', { r: 3 }); AU.play('rocket'); }
-  if (w === 'flak') for (const m of wm) pb(player.x + m.x, player.y + m.y, m.x * 2, -230, dmg, 'flak', { fuse: 1.5, r: 3 });
+  const lv = save.lv[w] || 1, c = Math.min(5, lv), Wg = WINGS[w], dmg = wDmg(Wg, lv), wm = pShip[0].wings;
+  if (w === 'gatling') {
+    player.wa ^= 1; const m = wm[player.wa], side = m.x < 0 ? -1 : 1, x = player.x + m.x, y = player.y + m.y;
+    let t = null, bd = 270 * 270;
+    for (const e of enemies) { if (e.hp <= 0 || e.y > y || e.y < -10 || (e.x - player.x) * side < -24) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; t = e; } }
+    const lim = c >= 3 ? 0.95 : 0.6, a = -Math.PI / 2 + (t ? clamp(Math.atan2(t.y - y, t.x - x) + Math.PI / 2, -lim, lim) : 0);
+    for (const o of c >= 5 ? [-2, 2] : [0]) pb(x + o, y, Math.cos(a) * 420, Math.sin(a) * 420, dmg, 'slug');
+  }
+  if (w === 'rockets') {
+    const n = c >= 5 ? 6 : 4;
+    for (let i = 0; i < n; i++) { const m = wm[i % 2], s = m.x > 0 ? 1 : -1; pb(player.x + m.x, player.y + m.y, s * (50 + (i >> 1) * 35), -40 - (i >> 1) * 20, dmg, 'rocket', { r: 3 }); }
+    AU.play('rocket');
+  }
 }
+// Clockwork Drones trail the ship along its recent path
+function dronePos() {
+  const tr = player.trail, a = tr[Math.min(tr.length - 1, 10)] || player, b = tr[Math.min(tr.length - 1, 20)] || player;
+  const o = pst.hb[0] * 2 + 16;
+  return [{ x: a.x - o, y: a.y + 14 }, { x: b.x + o, y: b.y + 14 }];
+}
+const hasDrones = () => pst.tier >= 2 && save.load.wing === 'flak';
+const droneMult = () => wDmg(WINGS.flak, save.lv.flak || 1);
 function jag(x1, y1, x2, y2) {
   const pts = [[x1, y1]], n = 5;
   for (let i = 1; i < n; i++) { const t = i / n; pts.push([x1 + (x2 - x1) * t + rnd(-5, 5), y1 + (y2 - y1) * t + rnd(-5, 5)]); }
@@ -293,7 +326,7 @@ function damage(e, d) {
   if (e.hp <= 0) kill(e);
 }
 function kill(e) {
-  const d = ETYPES[e.type], sc = 1 + 0.25 * (sortie.stage - 1), big = e.rx > 12, bd = sortie.D.bombDrop;
+  const d = ETYPES[e.type], sc = 1 + 0.2 * (sortie.stage - 1), big = e.rx > 12, bd = sortie.D.bombDrop;
   boom(e.x, e.y, e.boss ? 3 : big ? 1.6 : 1);
   sparks(e.x, e.y, big ? 14 : 7, '#ffb040');
   debris(e.x, e.y, big ? 10 : 4);
@@ -302,7 +335,7 @@ function kill(e) {
   const r = Math.random();
   if (r < 0.01 || (big && r < 0.05)) pickups.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: -20, t: 0 });
   else if (Math.random() < bd && (r < 0.03 || (big && r < 0.12))) pickups.push({ k: 'bombP', x: e.x, y: e.y, vx: 0, vy: -20, t: 0 });
-  gainXP(d.xp * sc); sortie.kills++;
+  sortie.kills++;
   if (e.boss) {
     for (let i = 0; i < 14; i++) fx.push({ k: 'delay', t: i * 0.12, x: e.x + rnd(-40, 40), y: e.y + rnd(-30, 30), s: rnd(1, 2.2) });
     for (const b of ebullets) sparks(b.x, b.y, 1, '#ffe870');
@@ -371,9 +404,30 @@ function updatePlayer(dt) {
   if (pst.regen) player.hp = Math.min(pst.maxHp, player.hp + pst.regen * dt);
   const odm = sortie.od > 0 ? 0.6 : 1;
   if (sortie.od > 0) { sortie.od -= dt; if (Math.random() < 0.5) sparks(player.x + rnd(-6, 6), player.y + 8, 1, '#6ad8ff'); }
-  player.fm -= dt; if (player.fm <= 0) { fireMain(); const m = save.load.main; player.fm += wRate(MAINS[m], save.lv[m] || 1) * odm; }
+  // repeater pressure builds while holding a line, bleeds off while weaving sideways
+  const vx = Math.abs(player.x - player.lx) / dt; player.lx = player.x;
+  player.press = clamp(player.press + (vx < 45 ? dt / 1.1 : -dt * 1.6), 0, 1);
+  player.trail.unshift({ x: player.x, y: player.y }); if (player.trail.length > 24) player.trail.pop();
+  const m = save.load.main, lv = save.lv[m] || 1, nx = player.x + pShip[0].nose.x, ny = player.y + pShip[0].nose.y, drones = hasDrones() ? dronePos() : null;
+  player.fm -= dt;
+  if (player.fm <= 0) {
+    fireMain(nx, ny);
+    if (drones) for (const d of drones) fireMain(d.x, d.y - 6, droneMult(), true);
+    let iv = m === 'cannon' ? 0.22 : wRate(MAINS[m], lv);
+    if (m === 'repeater') iv *= 1 - 0.35 * player.press;
+    player.fm += iv * odm;
+  }
+  if (m === 'cannon') {
+    const T = wRate(MAINS.cannon, lv) * (Math.min(5, lv) >= 5 ? 0.85 : 1) * odm, c = Math.min(5, lv), dmg = wDmg(MAINS.cannon, lv), bw = c >= 3 ? 14 : 9;
+    player.charge += dt;
+    if (player.charge >= T) {
+      player.charge = 0; fireBeam(nx, ny, dmg, bw); AU.play('beam');
+      if (drones) for (const d of drones) fireBeam(d.x, d.y - 6, dmg * droneMult(), bw * 0.6);
+    }
+  }
   const w = save.load.wing;
-  if (pst.tier >= 2 && w !== 'none') { player.fw -= dt; if (player.fw <= 0) { fireWing(); player.fw += wRate(WINGS[w], save.lv[w] || 1) * odm; } }
+  if (pst.tier >= 2 && (w === 'gatling' || w === 'rockets')) { player.fw -= dt; if (player.fw <= 0) { fireWing(); player.fw += wRate(WINGS[w], save.lv[w] || 1) * odm; } }
+  if (pst.tier >= 2 && w === 'cog') updateCogs(dt);
   player.puff -= dt;
   if (player.puff <= 0) {
     player.puff = 0.07;
@@ -381,6 +435,22 @@ function updatePlayer(dt) {
     for (const s of fr.stacks) puff(player.x + s.x + rnd(-1, 1), player.y + s.y + 2, rnd(1.5, 2.5), save.load.engine === 'aether' ? '#c07aff' : '#e6eaf0', scrollSpd + 70, 0.45);
   }
   if (player.hp < pst.maxHp * 0.3) { sortie.lowWarn -= dt; if (sortie.lowWarn <= 0) { sortie.lowWarn = 0.25; puff(player.x + rnd(-5, 5), player.y + rnd(-3, 6), 2.5, '#3a3436', scrollSpd + 40, 0.8); } }
+}
+
+// Cog Shield: orbiting cogs eat enemy shots and grind foes they touch
+function cogPos() {
+  const c = Math.min(5, save.lv.cog || 1), n = c >= 5 ? 3 : c >= 3 ? 2 : 1, out = [];
+  for (let i = 0; i < n; i++) { const a = player.cogA + i * Math.PI * 2 / n; out.push({ x: player.x + Math.cos(a) * 27, y: player.y + Math.sin(a) * 27 }); }
+  return out;
+}
+function updateCogs(dt) {
+  player.cogA += dt * 3.4; player.cogT -= dt;
+  const cs = cogPos(), grind = player.cogT <= 0, dmg = wDmg(WINGS.cog, save.lv.cog || 1);
+  if (grind) player.cogT = 0.2;
+  for (const g of cs) {
+    for (const b of ebullets) if (!b.dead && (b.x - g.x) ** 2 + (b.y - g.y) ** 2 < (7 + b.r) ** 2) { b.dead = 1; sparks(b.x, b.y, 3, '#d8e0ea'); }
+    if (grind) for (const e of enemies) if (e.hp > 0 && hitTest(e, g.x, g.y, 7)) { damage(e, dmg); sparks(g.x, g.y, 2, '#ffe8a0'); }
+  }
 }
 
 function updateDirector(dt) {
@@ -418,7 +488,7 @@ function updateEnemies(dt) {
       case 'drift': e.y += e.vy * dt; e.x = e.x0 + Math.sin(e.t * e.wf + e.ph) * e.wa; break;
       case 'sweep': e.x += e.dir * 95 * dt; e.y = e.y0 + e.t * 26 + Math.sin(e.t * 3) * 14; break;
       case 'dive':
-        if (!e.lock) { e.y += 70 * dt; if (e.y > 24) { e.lock = 1; const a = Math.atan2(player.y - e.y, player.x - e.x); e.vx = Math.cos(a) * 165; e.vyy = Math.sin(a) * 165; } }
+        if (!e.lock) { e.y += 70 * dt; if (e.y > 24) { e.lock = 1; const a = Math.atan2(player.y - e.y, player.x - e.x); e.vx = Math.cos(a) * 200; e.vyy = Math.sin(a) * 200; } }
         else { e.x += e.vx * dt; e.y += e.vyy * dt; }
         break;
       case 'hover':
@@ -431,14 +501,14 @@ function updateEnemies(dt) {
     const d = ETYPES[e.type];
     if (d.fire && player.alive && e.y > 4 && e.y < H - 70 && !(e.mv === 'hover' && e.t > e.hold) && Math.hypot(e.x - player.x, e.y - player.y) > 80) {
       e.fireT -= dt;
-      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / (Math.min(2, 0.92 + 0.16 * (sortie.stage - 1)) * sortie.fire); FIRE[e.type](e); }
+      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / (Math.min(2, 1.1 + 0.16 * (sortie.stage - 1)) * sortie.fire); FIRE[e.type](e); }
     }
     if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 150, 0, 'rivet'); } }
     // body collision: each enemy can ram you at most once per 0.5s while overlapping
     e.touchT = (e.touchT || 0) - dt;
     if (!e.ground && player.alive && e.touchT <= 0 && ((e.x - player.x) / (e.rx + pst.hb[0])) ** 2 + ((e.y - player.y) / (e.ry + pst.hb[1])) ** 2 < 1) {
       e.touchT = 0.5;
-      hurtPlayer((e.boss ? 40 : 28) * sortie.dm);
+      hurtPlayer((e.boss ? 40 : 32) * sortie.dm);
       if (!e.boss) damage(e, 40);
     }
   }
@@ -486,23 +556,39 @@ function updateBullets(dt) {
     for (const e of enemies) {
       if (e.hp <= 0 || e.y < -16 || (b.hit && b.hit.has(e))) continue;
       if (!hitTest(e, b.x, b.y, b.r)) continue;
-      damage(e, b.dmg);
+      if (b.kind === 'pellet') {
+        // grapeshot: brutal point-blank, weak at range; shoves small foes back
+        damage(e, b.dmg * clamp(1.6 - b.t * 3.2, 0.35, 1.6));
+        if (!e.boss && !e.ground && e.rx <= 12) { e.y -= 5; if (e.mv === 'drift') e.x0 += Math.sign(b.vx) * 2; else e.x += Math.sign(b.vx) * 2; }
+      } else damage(e, b.dmg);
       AU.play('hit');
       if (b.kind === 'shell') {
         fx.push({ k: 'ex', x: b.x, y: b.y, f: 2, s: 0.6, sp: 30 });
         for (const o of enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 24) damage(o, b.dmg * 0.4);
-      } else if (b.kind === 'rocket') { fx.push({ k: 'ex', x: b.x, y: b.y, f: 1, s: 0.7, sp: 30 }); }
+      } else if (b.kind === 'rocket') {
+        fx.push({ k: 'ex', x: b.x, y: b.y, f: 1, s: 0.8, sp: 30 });
+        for (const o of enemies) if (o !== e && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 24 + o.rx) damage(o, b.dmg * 0.5);
+      }
       else sparks(b.x, b.y - 2, 1, '#ffe8a0');
       if (b.pierce > 0) { b.pierce--; b.hit.add(e); } else { b.dead = 1; break; }
     }
   }
+  // pellets smash small enemy shots they touch
+  for (const b of bullets) if (b.kind === 'pellet' && !b.dead) for (const e of ebullets) {
+    if (e.dead || (e.kind !== 'orb' && e.kind !== 'rivet' && e.kind !== 'ember')) continue;
+    if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 < (b.r + e.r + 1) ** 2) { e.dead = 1; b.dead = 1; sparks(e.x, e.y, 2, '#ffe8a0'); break; }
+  }
+  ebullets = ebullets.filter(b => !b.dead);
   bullets = bullets.filter(b => !b.dead);
+  for (const bm of beams) bm.life -= dt;
+  beams = beams.filter(bm => bm.life > 0);
   for (const a of arcs) a.life -= dt;
   arcs = arcs.filter(a => a.life > 0);
 }
 
 function updateEBullets(dt) {
   for (const b of ebullets) {
+    if (b.dead) continue;
     b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y > H + 10 || b.y < -20 || b.x < -10 || b.x > W + 10 || ((b.kind === 'fire' || b.kind === 'ember') && b.t > 4)) { b.dead = 1; continue; }
     if (b.kind === 'ember') b.x += Math.sin(b.t * 5 + b.ph) * 22 * dt;
@@ -511,6 +597,7 @@ function updateEBullets(dt) {
     } else if (player.alive && !b.grazed && ((b.x - player.x) / (pst.hb[0] + b.r + 8)) ** 2 + ((b.y - player.y) / (pst.hb[1] + b.r + 8)) ** 2 < 1) {
       // near miss: fills the Overdrive gauge
       b.grazed = 1; sparks(b.x, b.y, 2, '#6ad8ff');
+      if (save.load.main === 'tesla' && ++player.arcG >= 8) { player.arcG = 0; arcDischarge(); }
       if (sortie.od <= 0 && ++sortie.graze >= GRAZE_MAX) { sortie.graze = 0; sortie.od = 3; ftext(player.x, player.y - 18, 'OVERDRIVE', '#6ad8ff'); AU.play('od'); }
     }
   }
@@ -529,7 +616,7 @@ function updatePickups(dt) {
     if (player.alive && d < 12) {
       p.dead = 1;
       if (p.k === 'gear') { sortie.scrap += p.v; AU.play('coin'); }
-      else if (p.k === 'repair') { player.hp = Math.min(pst.maxHp, player.hp + pst.maxHp * 0.2); ftext(p.x, p.y, 'REPAIR', '#8af08a'); AU.play('pickup'); }
+      else if (p.k === 'repair') { player.hp = Math.min(pst.maxHp, player.hp + pst.maxHp * 0.15); ftext(p.x, p.y, 'REPAIR', '#8af08a'); AU.play('pickup'); }
       else if (p.k === 'bombP') { sortie.bombs = Math.min(bombCap(pst.tier), sortie.bombs + 1); ftext(p.x, p.y, '+BOMB', '#ffe870'); AU.play('pickup'); }
     }
     if (p.y > H + 12) p.dead = 1;
@@ -612,6 +699,13 @@ function drawWorld() {
   }
   // flyers
   for (const e of enemies) if (!e.ground && e.hp > 0) dspr(frameOf(e), e.x, e.y, e.flash > 0);
+  // steam lance beams
+  for (const bm of beams) {
+    const f = bm.life / bm.max, w = Math.max(1, Math.round(bm.w * f));
+    ctx.globalAlpha = 0.45 * f; ctx.fillStyle = '#6ad8ff'; ctx.fillRect(Math.round(bm.x - w / 2 - 2), 0, w + 4, Math.round(bm.y));
+    ctx.globalAlpha = 0.95; ctx.fillStyle = '#e8fbff'; ctx.fillRect(Math.round(bm.x - w / 4), 0, Math.max(1, Math.round(w / 2)), Math.round(bm.y));
+    ctx.globalAlpha = 1;
+  }
   // tesla arcs
   for (const a of arcs) {
     ctx.strokeStyle = '#6ad8ff'; ctx.lineWidth = 3; ctx.globalAlpha = 0.6; poly(a.pts);
@@ -621,6 +715,13 @@ function drawWorld() {
   if (player.alive && !(player.hitT > 0 && Math.floor(time * 40) % 2)) {
     const s = pShip[Math.floor(time * 24) % 2];
     dspr(s, player.x, player.y);
+    if (save.load.main === 'cannon') {
+      // lance charge glow at the nose
+      const lv = save.lv.cannon || 1, f = clamp(player.charge / (wRate(MAINS.cannon, lv) * (Math.min(5, lv) >= 5 ? 0.85 : 1)), 0, 1), nx = player.x + s.nose.x, ny = player.y + s.nose.y;
+      ctx.globalAlpha = 0.35 + 0.4 * f; ctx.fillStyle = '#6ad8ff'; ctx.beginPath(); ctx.arc(Math.round(nx), Math.round(ny), 1 + f * 4, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1; if (f > 0.85) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(nx) - 1, Math.round(ny) - 1, 2, 2); }
+    }
+    if (save.load.main === 'repeater' && player.press > 0.9 && Math.floor(time * 12) % 2) { ctx.fillStyle = '#ffe870'; ctx.fillRect(Math.round(player.x + s.nose.x) - 1, Math.round(player.y + s.nose.y) - 2, 2, 2); }
     if (save.load.engine === 'aether') { ctx.fillStyle = Math.floor(time * 12) % 2 ? '#c07aff' : '#ffffff'; ctx.fillRect(Math.round(player.x - 1), Math.round(player.y + s.tail.y + 1), 2, 2); }
   }
   // boss telegraph: a pulsing glow where the next attack will come from
@@ -632,6 +733,9 @@ function drawWorld() {
   }
   // clouds sit under enemy fire so shots stay readable
   drawClouds();
+  // drones and cogs
+  if (player.alive && hasDrones()) for (const d of dronePos()) { const s = SP.drone[Math.floor(time * 20) % 2]; ctx.globalAlpha = 0.3; ctx.drawImage(s.shadow, Math.round(d.x - s.w / 2 + 6), Math.round(d.y - s.h / 2 + 10)); ctx.globalAlpha = 1; dspr(s, d.x, d.y); }
+  if (player.alive && pst.tier >= 2 && save.load.wing === 'cog') for (const g of cogPos()) dspr(SP.pcog[Math.floor(time * 14) % 3], g.x, g.y);
   // enemy bullets: soft halo, then a dark ring for small shots, then the sprite
   for (const b of ebullets) {
     const h = EB[b.kind], pulse = 1 + (Math.floor(time * 10 + b.ph) % 2);
@@ -681,12 +785,8 @@ function drawHUD() {
   const total = save.scrap + S.scrap;
   ctx.drawImage(SP.gear[0].img, W / 2 - 44, 5);
   txt(String(total).padStart(8, '0'), W / 2 - 31, 7, '#ffb040');
-  // xp bar
-  const xpw = 70, xf = save.xp / xpNeed(save.level);
-  ctx.fillStyle = '#140c0a'; ctx.fillRect(W / 2 - xpw / 2 - 1, 18, xpw + 2, 4);
-  ctx.fillStyle = '#3a2a5a'; ctx.fillRect(W / 2 - xpw / 2, 19, xpw, 2);
-  ctx.fillStyle = '#c07aff'; ctx.fillRect(W / 2 - xpw / 2, 19, Math.round(xpw * xf), 2);
-  txt('LV' + save.level, W - 14, 6, '#c07aff', 'right');
+  txt('ST' + S.stage, W - 14, 6, '#e8d8b0', 'right');
+  if (save.load.main === 'tesla') { for (let i = 0; i < 8; i++) { ctx.fillStyle = i < player.arcG ? '#6ad8ff' : '#16303a'; ctx.fillRect(W / 2 - 20 + i * 5, 19, 4, 2); } }
   // pause
   ctx.fillStyle = '#140c0a'; ctx.fillRect(5, 5, 16, 16); ctx.fillStyle = PAL.br; ctx.fillRect(6, 6, 14, 14);
   ctx.fillStyle = '#2a1a10'; ctx.fillRect(10, 9, 2, 8); ctx.fillRect(14, 9, 2, 8);
@@ -707,7 +807,7 @@ function drawHUD() {
   dspr(SP.bombIcon, 22, bb.y + 23);
   txt('x' + S.bombs, 40, bb.y + 30, S.bombs ? '#ffe870' : '#8a7a6a');
   // overdrive (graze) gauge
-  const gx = 76, gy = H - 12, gw = 66, gf = S.od > 0 ? S.od / 3 : S.graze / GRAZE_MAX;
+  const gx = 96, gy = H - 12, gw = 66, gf = S.od > 0 ? S.od / 3 : S.graze / GRAZE_MAX;
   txt('OD', gx - 20, gy - 3, S.od > 0 ? (Math.floor(time * 10) % 2 ? '#ffffff' : '#6ad8ff') : '#5a8aa0');
   ctx.fillStyle = '#140c0a'; ctx.fillRect(gx - 1, gy - 1, gw + 2, 5);
   ctx.fillStyle = '#16303a'; ctx.fillRect(gx, gy, gw, 3);

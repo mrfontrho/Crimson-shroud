@@ -154,8 +154,10 @@ function shipFrame(cfg, f) {
     P.r(cx - 2, ny - 1, 4, 5, PAL.br); P.r(cx - 3, ny - 3, 6, 2, PAL.brL); P.r(cx - 1, ny - 3, 2, 1, '#1a0c08');
     if (lv >= 3) { P.m(cx - 6, ny + 2, 2, 3, PAL.br); P.m(cx - 6, ny + 1, 2, 1, PAL.brL); }
   } else if (cfg.main === 'cannon') {
-    const k = lv >= 3 ? [cx - 5, cx + 1] : [cx - 2];
-    for (const x of k) { P.r(x, ny - 4, 4, 8, PAL.ir); P.r(x, ny - 1, 4, 1, PAL.br); P.r(x + 1, ny - 4, 2, 1, '#0a0606'); }
+    // steam lance: long barrel with copper coils and a glass emitter
+    const bw = lv >= 3 ? 5 : 4, x = cx - bw / 2;
+    P.r(x, ny - 6, bw, 10, PAL.ir); for (let y = ny - 4; y < ny + 3; y += 2) P.r(x, y, bw, 1, PAL.cu);
+    P.r(x + 1, ny - 7, bw - 2, 2, PAL.glassL);
   } else if (cfg.main === 'tesla') {
     for (let y = ny - 2; y < ny + 4; y++) P.r(cx - 2, y, 4, 1, (y & 1) ? PAL.cu : PAL.brL);
     P.e(cx, ny - 3, 2.2, 2.2, PAL.glassL);
@@ -167,7 +169,8 @@ function shipFrame(cfg, f) {
     const [mx, my] = wingM;
     if (cfg.wing === 'gatling') { P.m(mx - 1.5, my - 7, 3, 8, PAL.ir); P.m(mx - 1.5, my - 8, 1, 3, PAL.irH); P.m(mx + 0.5, my - 8, 1, 3, PAL.irH); }
     else if (cfg.wing === 'rockets') { P.m(mx - 2, my - 6, 4, 7, PAL.irL); P.m(mx - 2, my - 7, 2, 2, PAL.red); P.m(mx, my - 7, 2, 2, PAL.red); }
-    else if (cfg.wing === 'flak') { P.me(mx, my - 2, 2.8, 3.2, PAL.ir); P.me(mx, my - 4, 1.1, 1.1, '#0a0606'); }
+    else if (cfg.wing === 'flak') { P.me(mx, my - 2, 3, 3, PAL.br); P.me(mx, my - 2, 1.6, 1.6, PAL.brD); P.m(mx - 3, my - 3, 6, 1, PAL.irH); }
+    else if (cfg.wing === 'cog') { P.me(mx, my - 3, 2.6, 2.6, '#9aa4b4'); P.me(mx, my - 3, 1, 1, '#6ad8ff'); }
   }
 
   finish(c, { tex: true });
@@ -289,6 +292,12 @@ function buildSprites() {
   S.e_ember = [0, 1].map(f => spr(9, 9, P => { P.e(4.5, 4.5, f ? 3.4 : 2.8, f ? 2.8 : 3.4, '#ff7a18'); P.e(4.5, 4.5, 1.4, 1.4, '#fff8b0'); }, { ol: '#6a1a04', bevel: false }));
   S.e_bolt = [0, 1].map(f => spr(13, 13, P => { P.e(6.5, 6.5, 4.6, 4.6, PAL.pur); P.e(6.5, 6.5, 3.2, 3.2, PAL.purL); P.e(6.5, 6.5, f ? 1.8 : 1.2, f ? 1.8 : 1.2, '#ffffff'); if (f) { P.r(6, 0.5, 1, 2, PAL.purL); P.r(6, 10.5, 1, 2, PAL.purL); } else { P.r(0.5, 6, 2, 1, PAL.purL); P.r(10.5, 6, 2, 1, PAL.purL); } }, { ol: PAL.purD, bevel: false }));
   S.slug = spr(4, 7, P => { P.r(1, 1, 2, 5, PAL.brH); P.r(1, 4, 2, 2, PAL.br); }, { ol: '#5a3a10', bevel: false });
+  S.slugP = spr(4, 8, P => { P.r(1, 1, 2, 6, '#ffffff'); P.r(1, 5, 2, 2, '#ffe870'); }, { ol: '#a05a10', bevel: false });
+  S.drone = [0, 1].map(f => spr(11, 11, P => { P.e(5.5, 6, 3.6, 3.6, PAL.br); P.e(5.5, 6, 2, 2, PAL.brL); P.e(5.5, 6, 0.9, 0.9, PAL.glassL); P.r(f ? 1 : 3, 1, f ? 9 : 5, 1, '#e8e8f0'); }));
+  S.pcog = [0, 1, 2].map(f => spr(15, 15, P => {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + f * 0.26; P.r(7.5 + Math.cos(a) * 5.6 - 1.2, 7.5 + Math.sin(a) * 5.6 - 1.2, 2.4, 2.4, '#9aa4b4'); }
+    P.e(7.5, 7.5, 5, 5, '#c8d0dc'); P.e(7.5, 7.5, 2.6, 2.6, '#6ad8ff'); P.e(7.5, 7.5, 1.1, 1.1, '#1a1e28');
+  }, { ol: '#1a1e28', bevel: false }));
   S.pellet = spr(4, 4, P => P.r(1, 1, 2, 2, '#ffe8a0'), { ol: '#6a3a10', bevel: false });
   S.shell = spr(7, 10, P => { P.e(3.5, 4, 2.2, 3, PAL.irH); P.r(1.5, 5, 4, 3, PAL.br); }, { bevel: false });
   S.rocket = spr(5, 10, P => { P.r(1, 2, 3, 6, PAL.irH); P.r(1, 1, 3, 2, PAL.red); P.r(1.5, 8, 2, 1, PAL.glow); }, { bevel: false });
