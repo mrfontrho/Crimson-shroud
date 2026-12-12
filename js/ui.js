@@ -11,7 +11,7 @@ const UI = {
     for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== name;
     if (name === 'hangar') this.renderHangar();
     if (name === 'title') this.renderTitle();
-    if (name === 'pause') this.renderToggles();
+    if (name === 'pause') { this.renderToggles(); $('pQuit').textContent = 'Abandon sortie (keep ' + Math.round((DIFFS[save.diff] || DIFFS.normal).salv * 100) + '% scrap)'; }
   },
 
   // ---------- title ----------
@@ -22,6 +22,7 @@ const UI = {
     $('tNew').textContent = 'New game';
     $('tNew').dataset.armed = '';
     this.renderToggles();
+    this.renderDiff();
   },
   renderToggles() {
     for (const b of document.querySelectorAll('[data-tg]')) {
@@ -29,6 +30,13 @@ const UI = {
       b.textContent = (k === 'music' ? 'Music ' : 'Sound ') + (save[k] ? 'on' : 'off');
     }
     AU.sfxOn = save.sfx; AU.musicOn = save.music;
+  },
+
+  renderDiff() {
+    if (!DIFFS[save.diff]) save.diff = 'normal';
+    for (const b of document.querySelectorAll('[data-diff]')) b.setAttribute('aria-pressed', b.dataset.diff === save.diff ? 'true' : 'false');
+    const d = DIFFS[save.diff];
+    $('diffNote').textContent = save.diff === 'easy' ? 'Gentler fire, softer hits, 80% salvage' : save.diff === 'hard' ? 'Denser fire, heavier hits, +25% scrap, 40% salvage' : 'The intended challenge · ' + Math.round(d.salv * 100) + '% salvage if downed';
   },
 
   // ---------- hangar ----------
@@ -47,13 +55,14 @@ const UI = {
     $('xpTxt').textContent = save.xp + ' / ' + xpNeed(save.level) + ' xp';
     const st = stats(), dps = dpsOf(save.load);
     const bars = [
-      ['Firepower', Math.round(dps), dps / 900],
+      ['Boss DPS', Math.round(dps.boss), dps.boss / 800],
+      ['Swarm DPS', Math.round(dps.swarm), dps.swarm / 1000],
       ['Plating', Math.round(st.dr * 100) + '%', st.dr / 0.45],
       ['Speed', Math.round(st.spd), (st.spd - 120) / 160],
-      ['Shield', st.maxHp, st.maxHp / 330],
+      ['Shield', st.maxHp, st.maxHp / 430],
     ];
     $('stats').innerHTML = bars.map(([n, v, f]) => `<div class="st"><span>${n}</span><b>${v}</b><i><u style="width:${Math.round(clamp(f, 0.04, 1) * 100)}%"></u></i></div>`).join('');
-    const tabs = [['main', 'Main gun'], ['wing', 'Wings'], ['armor', 'Plating'], ['engine', 'Boiler'], ['bombs', 'Bombs']];
+    const tabs = [['main', 'Main gun'], ['wing', 'Wings'], ['armor', 'Plating'], ['engine', 'Boiler'], ['bombs', 'Refit']];
     $('tabs').innerHTML = tabs.map(([k, n]) => `<button class="tab" data-tab="${k}" aria-selected="${this.tab === k}">${n}</button>`).join('');
     $('list').innerHTML = this.renderList(tier);
     const th = THEMES[(save.stage - 1) % THEMES.length];
@@ -64,7 +73,9 @@ const UI = {
     if (cat === 'bombs') {
       const cap = bombCap(tier), can = save.bombs < cap;
       return `<div class="item"><img src="${SP.bombIcon.img.toDataURL()}" alt=""><div class="info"><b>Aether bombs</b><p>Tap the bomb dial in flight to wipe every shot from the sky and scorch all foes.</p><small>Carrying ${save.bombs} of ${cap} · capacity grows with your hull</small></div>
-        <div class="acts">${can ? `<button class="btn" data-act="bomb">${g}${BOMB_PRICE}</button>` : '<span class="tag">Full</span>'}</div></div>`;
+        <div class="acts">${can ? `<button class="btn" data-act="bomb" ${save.scrap < bombPrice(save.stage) ? 'data-poor="1"' : ''}>${g}${bombPrice(save.stage)}</button>` : '<span class="tag">Full</span>'}</div></div>`
+        + `<div class="item"><img src="${this.preview({})}" alt=""><div class="info"><b>Reinforced frame</b><p>Riveted bracing through the whole hull. Each rank adds 10 shield to every hull you fly.</p><small>Rank ${save.reinf || 0} of ${REINF_MAX} · +${(save.reinf || 0) * 10} shield</small></div>
+        <div class="acts">${(save.reinf || 0) < REINF_MAX ? `<button class="btn up" data-act="reinf" ${save.scrap < reinfCost((save.reinf || 0) + 1) ? 'data-poor="1"' : ''}>Rank up ${g}${reinfCost((save.reinf || 0) + 1)}</button>` : '<span class="tag">Max</span>'}</div></div>`;
     }
     const src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
     let head = '';
@@ -72,17 +83,18 @@ const UI = {
     return head + Object.entries(src).map(([id, it]) => {
       const own = save.own[id], eq = save.load[cat] === id, locked = save.level < it.req, lv = save.lv[id] || 1;
       let line = '';
-      if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = `Damage ${it.dmg(lv).toFixed(1)} · ${(1 / it.rate(lv)).toFixed(1)} shots/s`;
+      if (cat === 'main' || (cat === 'wing' && id !== 'none')) line = `Damage ${wDmg(it, lv).toFixed(1)} · ${(1 / wRate(it, lv)).toFixed(1)} shots/s`;
       if (cat === 'armor') line = `Blocks ${Math.round(it.dr * 100)}% · speed ×${it.spd} · +${it.hp} shield`;
       if (cat === 'engine') line = `Speed ×${it.spd}` + (it.regen ? ` · mends ${it.regen}/s` : '');
-      const pips = it.up ? `<span class="pips" aria-label="Level ${lv} of 5">${[1, 2, 3, 4, 5].map(i => `<em class="${i <= lv && own ? 'on' : ''}"></em>`).join('')}</span>` : '';
+      const mx = maxLvFor(tier);
+      const pips = it.up ? `<span class="pips" aria-label="Level ${lv} of ${mx}">${Array.from({ length: mx }, (_, k) => k + 1).map(i => `<em class="${i <= lv && own ? 'on' : ''}${i > 5 ? ' mw' : ''}"></em>`).join('')}</span>` : '';
       let acts = '';
       if (locked) acts = `<span class="tag lock">Level ${it.req}</span>`;
       else if (!own) acts = `<button class="btn" data-act="buy" data-id="${id}" ${save.scrap < it.price ? 'data-poor="1"' : ''}>${g}${it.price}</button>`;
       else {
         acts = eq ? '<span class="tag on">Equipped</span>' : `<button class="btn ghost" data-act="equip" data-id="${id}">Equip</button>`;
-        if (it.up && lv < 5) acts += `<button class="btn up" data-act="up" data-id="${id}" ${save.scrap < it.up * lv ? 'data-poor="1"' : ''}>Upgrade ${g}${it.up * lv}</button>`;
-        else if (it.up) acts += '<span class="tag">Max</span>';
+        if (it.up && lv < mx) acts += `<button class="btn up" data-act="up" data-id="${id}" ${save.scrap < upCost(it, lv) ? 'data-poor="1"' : ''}>${lv >= 5 ? 'Masterwork' : 'Upgrade'} ${g}${upCost(it, lv)}</button>`;
+        else if (it.up) acts += lv >= 5 && mx === 5 ? '<span class="tag">Max · masterwork at Dreadnought</span>' : '<span class="tag">Max</span>';
       }
       const over = {}; over[cat] = id;
       return `<div class="item${eq ? ' eq' : ''}${locked ? ' locked' : ''}"><img src="${this.preview(over)}" alt=""><div class="info"><b>${it.name}</b><p>${it.desc}</p>${line ? `<small>${line}</small>` : ''}${pips}</div><div class="acts">${acts}</div></div>`;
@@ -91,14 +103,19 @@ const UI = {
   act(a, id) {
     const cat = this.tab, src = { main: MAINS, wing: WINGS, armor: ARMORS, engine: ENGINES }[cat];
     if (a === 'bomb') {
-      if (save.scrap < BOMB_PRICE) return this.deny();
-      save.scrap -= BOMB_PRICE; save.bombs++; AU.play('buy');
+      const c = bombPrice(save.stage);
+      if (save.scrap < c || save.bombs >= bombCap(tierFor(save.level))) return this.deny();
+      save.scrap -= c; save.bombs++; AU.play('buy');
+    } else if (a === 'reinf') {
+      const r = (save.reinf || 0) + 1, c = reinfCost(r);
+      if (save.scrap < c || r > REINF_MAX) return this.deny();
+      save.scrap -= c; save.reinf = r; AU.play('buy');
     } else if (a === 'buy') {
       const it = src[id]; if (save.scrap < it.price || save.level < it.req) return this.deny();
       save.scrap -= it.price; save.own[id] = 1; if (it.up) save.lv[id] = 1; save.load[cat] = id; AU.play('buy');
     } else if (a === 'equip') { save.load[cat] = id; AU.play('click'); }
     else if (a === 'up') {
-      const it = src[id], lv = save.lv[id] || 1, c = it.up * lv; if (save.scrap < c || lv >= 5) return this.deny();
+      const it = src[id], lv = save.lv[id] || 1, c = upCost(it, lv); if (save.scrap < c || lv >= maxLvFor(tierFor(save.level))) return this.deny();
       save.scrap -= c; save.lv[id] = lv + 1; AU.play('buy');
       this.bayPuffs.push(...Array.from({ length: 10 }, () => ({ x: 80 + rnd(-30, 30), y: 55 + rnd(-20, 20), r: rnd(2, 5), life: 0.8, vy: -rnd(10, 30), col: '#ffe870' })));
     }
@@ -131,7 +148,7 @@ const UI = {
   showResult(r) {
     $('rTitle').textContent = r.won ? 'Stage ' + r.stage + ' cleared' : 'Downed';
     $('rTitle').className = r.won ? '' : 'bad';
-    $('rSub').textContent = r.won ? 'The skies over ' + THEMES[(r.stage - 1) % THEMES.length].name + ' are yours.' : 'Your crew salvaged 60% of the scrap from the wreck.';
+    $('rSub').textContent = r.won ? 'The skies over ' + THEMES[(r.stage - 1) % THEMES.length].name + ' are yours.' : 'Your crew salvaged ' + Math.round((r.salv ?? 0.6) * 100) + '% of the scrap from the wreck.';
     const g = '<i class="g"></i>';
     $('rRows').innerHTML = [
       ['Foes downed', r.kills],
@@ -149,6 +166,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   AU.init(); AU.resume();
   if (t.dataset.tg) { const k = t.dataset.tg; save[k] = !save[k]; writeSave(); UI.renderToggles(); if (k === 'music' && !save.music) AU.stopMusic(); if (k === 'music' && save.music) AU.startMusic(state === 'play' || state === 'pause' ? (sortie && sortie.phase === 'boss' ? 'boss' : 'stage') : 'menu'); return; }
+  if (t.dataset.diff) { save.diff = t.dataset.diff; writeSave(); AU.play('click'); UI.renderDiff(); return; }
   if (t.dataset.tab) { UI.tab = t.dataset.tab; AU.play('click'); UI.renderHangar(); return; }
   if (t.dataset.act) { UI.act(t.dataset.act, t.dataset.id); return; }
   switch (t.id) {

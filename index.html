@@ -75,7 +75,9 @@ h1,h2,.btn,.tab,.tag{font-family:var(--pix);font-weight:400}
 .info b{font-family:var(--pix);font-weight:400;font-size:10px;color:var(--brassL);line-height:1.5}
 .info p{margin:3px 0;font-size:18px;color:var(--ink)}
 .info small{display:block;font-size:16px;color:var(--mute)}
-.pips{display:flex;gap:3px;margin-top:4px}.pips em{width:12px;height:6px;background:#3a2818;box-shadow:0 0 0 1px #140c0a}.pips em.on{background:var(--brassL)}
+.pips{display:flex;gap:3px;margin-top:4px}.pips em{width:12px;height:6px;background:#3a2818;box-shadow:0 0 0 1px #140c0a}.pips em.on{background:var(--brassL)}.pips em.mw{box-shadow:0 0 0 1px #6ad8ff}.pips em.mw.on{background:#6ad8ff}
+.diff{display:flex;gap:6px;justify-content:center}.diff .btn{flex:1;padding-left:6px;padding-right:6px}.diff .btn[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--brassL);color:var(--brassL)}
+#diffNote{margin:2px 0 0;text-align:center;font-size:15px;opacity:.8}
 .acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
 .acts .btn{font-size:9px;min-height:40px;padding:8px 10px}
 .tag{font-size:9px;color:var(--mute);padding:6px 0}.tag.on{color:#8af08a}.tag.lock{color:#ff8a6a}
@@ -108,9 +110,11 @@ body:not(.ready) .scr{display:none}
     <div class="menu">
       <button id="tPlay" class="btn crim big">Take flight</button>
       <button id="tNew" class="btn ghost" hidden>New game</button>
+      <div class="diff" role="group" aria-label="Difficulty"><button class="btn ghost" data-diff="easy">Easy</button><button class="btn ghost" data-diff="normal">Normal</button><button class="btn ghost" data-diff="hard">Hard</button></div>
+      <p id="diffNote"></p>
       <div class="row"><button class="btn ghost" data-tg="music">Music on</button><button class="btn ghost" data-tg="sfx">Sound on</button></div>
     </div>
-    <p class="hint">Drag anywhere to steer · guns fire on their own · tap the bomb dial in a pinch</p>
+    <p class="hint">Drag anywhere to steer · guns fire on their own · tap the bomb dial in a pinch · graze shots to fill Overdrive</p>
   </div>
 </section>
 

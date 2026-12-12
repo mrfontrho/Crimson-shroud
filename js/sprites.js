@@ -279,7 +279,7 @@ function buildSprites() {
   S.bolt = spr(8, 8, P => { P.e(4, 4, 3, 3, PAL.purL); P.e(4, 4, 1.4, 1.4, '#ffffff'); }, { ol: PAL.purD, bevel: false });
   // enemy projectiles (larger, each family with its own shape and colour)
   S.e_orb = spr(11, 11, P => { P.e(5.5, 5.5, 4.2, 4.2, '#ff8a1a'); P.e(5.5, 5.5, 2.8, 2.8, PAL.glow); P.e(4.8, 4.8, 1.4, 1.4, PAL.glowL); }, { ol: '#5a1404', bevel: false });
-  S.e_rivet = spr(7, 13, P => { P.e(3.5, 7.5, 2.4, 4.6, '#ffd890'); P.r(2, 2, 3, 3, PAL.irH); P.e(3.5, 8, 1.1, 2.6, '#ffffff'); }, { ol: '#6a2a08', bevel: false });
+  S.e_rivet = spr(7, 13, P => { P.e(3.5, 7.5, 2.4, 4.6, '#ffd890'); P.r(2, 2, 3, 3, PAL.irH); P.e(3.5, 8, 1.1, 2.6, '#ffffff'); }, { ol: '#2a0c02', bevel: false });
   S.e_cog = [0, 1, 2].map(f => spr(15, 15, P => {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + f * 0.26; P.r(7.5 + Math.cos(a) * 5.6 - 1.2, 7.5 + Math.sin(a) * 5.6 - 1.2, 2.4, 2.4, PAL.brL); }
     P.e(7.5, 7.5, 5, 5, PAL.br); P.e(7.5, 7.5, 3, 3, '#ffe070'); P.e(7.5, 7.5, 1.3, 1.3, '#3a1a08');
@@ -296,9 +296,9 @@ function buildSprites() {
 
   // pickups
   S.gear = [0, 1, 2].map(f => spr(11, 11, P => {
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + f * 0.35; P.r(5.5 + Math.cos(a) * 3.8 - 1, 5.5 + Math.sin(a) * 3.8 - 1, 2, 2, PAL.br); }
-    P.e(5.5, 5.5, 3.2, 3.2, PAL.brL); P.e(5.5, 5.5, 1.2, 1.2, PAL.brD);
-  }));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + f * 0.35; P.r(5.5 + Math.cos(a) * 3.8 - 1, 5.5 + Math.sin(a) * 3.8 - 1, 2, 2, '#9aa4b4'); }
+    P.e(5.5, 5.5, 3.2, 3.2, '#d8e0ea'); P.e(5.5, 5.5, 1.2, 1.2, '#4a5262');
+  }, { ol: '#1a1e28' }));   // steel scrap: reads apart from orange enemy shots
   S.repair = [spr(13, 13, P => { P.e(6.5, 6.5, 5.5, 5.5, PAL.br); P.r(5, 3, 3, 7, PAL.redL); P.r(3, 5, 7, 3, PAL.redL); })];
   S.bombP = [spr(13, 13, P => { P.e(6.5, 7, 4.6, 4.6, '#2a2a34'); P.r(2, 6, 9, 2, PAL.br); P.r(6, 1, 2, 3, PAL.brL); P.r(7, 0.5, 2, 1, PAL.glowL); })];
   S.bombIcon = spr(16, 16, P => { P.e(8, 9, 5.6, 5.6, '#2a2a34'); P.e(6.5, 7.5, 1.6, 1.6, '#6a6a7a'); P.r(2.5, 8, 11, 2, PAL.br); P.r(7, 1.5, 2, 3, PAL.brL); P.r(8.5, 1, 2, 1, PAL.glowL); });

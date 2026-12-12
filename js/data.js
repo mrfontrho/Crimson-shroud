@@ -43,12 +43,29 @@ const HULLS = [
 ];
 
 // player hitbox per hull tier: body-shaped oval [half-width, half-height] covering fuselage and inner wings
-const HITBOX = [[6, 10], [8, 12], [11, 14], [13, 16]];
+const HITBOX = [[6, 10], [7, 11], [9, 13], [10, 14]];
 const tierFor = l => (l >= 12 ? 4 : l >= 7 ? 3 : l >= 3 ? 2 : 1);
 const xpNeed = l => Math.round(110 * Math.pow(l, 1.7));
-const BOMB_PRICE = 120;
+const bombPrice = stage => 100 + 30 * stage;
 const bombCap = tier => 2 + tier;
 const WAVES = 5;
+
+// Weapon levels 1-5 are normal upgrades; 6-8 are Masterwork levels, unlocked on the tier-4 hull.
+// Masterwork keeps the level-5 fire rate and adds +12% damage per level.
+const maxLvFor = tier => (tier >= 4 ? 8 : 5);
+const upCost = (it, lv) => Math.round(lv < 5 ? it.up * lv : it.up * lv * 1.5);
+const wDmg = (it, lv) => (lv <= 5 ? it.dmg(lv) : it.dmg(5) * (1 + 0.12 * (lv - 5)));
+const wRate = (it, lv) => it.rate(Math.min(5, lv));
+
+// Reinforced frame: +10 shield per rank, 800 scrap x rank, 10 ranks.
+const REINF_MAX = 10, reinfCost = r => 800 * r;
+
+// Difficulty modes built around Normal.
+const DIFFS = {
+  easy: { name: 'Easy', dmg: 0.7, bs: 0.9, fire: 0.8, salv: 0.8, scrap: 1, extra: 0, bombDrop: 1 },
+  normal: { name: 'Normal', dmg: 1, bs: 1, fire: 1, salv: 0.6, scrap: 1, extra: 0, bombDrop: 1 },
+  hard: { name: 'Hard', dmg: 1.25, bs: 1.1, fire: 1.25, salv: 0.4, scrap: 1.25, extra: 1, bombDrop: 0.5 },
+};
 
 const ETYPES = {
   gyro: { hp: 12, rx: 7, ry: 7, scrap: 4, xp: 5, fire: 2.6 },

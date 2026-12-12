@@ -51,6 +51,8 @@ const AU = {
       case 'level': [0, 4, 7, 12, 16].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), 0.18, 'square', 0.05, 0, i * 0.08)); break;
       case 'pickup': [0, 7, 12].forEach((s, i) => this.tone(660 * Math.pow(2, s / 12), 0.12, 'triangle', 0.08, 0, i * 0.06)); break;
       case 'buy': this.tone(660, 0.08, 'square', 0.05); this.tone(990, 0.14, 'square', 0.05, 0, 0.08); break;
+      case 'tele': this.tone(300, 0.3, 'square', 0.04, 2.2); break;
+      case 'od': [0, 5, 10, 15].forEach((k, i) => this.tone(440 * Math.pow(2, k / 12), 0.1, 'sawtooth', 0.04, 0, i * 0.05)); break;
       case 'click': this.tone(520, 0.04, 'square', 0.04); break;
       case 'deny': this.tone(180, 0.18, 'square', 0.06, 0.7); break;
     }
