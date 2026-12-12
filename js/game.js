@@ -37,20 +37,20 @@ function shipCfg(over = {}) {
 }
 function stats(over = {}) {
   const L = Object.assign({}, save.load, over), a = ARMORS[L.armor], e = ENGINES[L.engine], tier = tierFor(save.level);
-  return { maxHp: Math.round(100 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier };
+  return { maxHp: Math.round(125 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier };
 }
 function dpsOf(L) {
   const lm = save.lv[L.main] || 1, M = MAINS[L.main];
   let d = 0;
-  if (L.main === 'repeater') d = (lm < 3 ? 2 : lm < 5 ? 3 : 4) * M.dmg(lm) / M.rate(lm);
-  if (L.main === 'scatter') d = (4 + lm) * M.dmg(lm) / M.rate(lm) * 0.6;
-  if (L.main === 'cannon') d = (lm >= 3 ? 2 : 1) * M.dmg(lm) * 1.4 / M.rate(lm);
-  if (L.main === 'tesla') d = (lm + 1) * M.dmg(lm) / M.rate(lm) * 0.8;
+  if (L.main === 'repeater') d = (lm < 3 ? 2 : 3) * M.dmg(lm) / M.rate(lm);
+  if (L.main === 'scatter') d = (4 + lm) * M.dmg(lm) / M.rate(lm) * 0.45;
+  if (L.main === 'cannon') d = (lm >= 3 ? 2 : 1) * M.dmg(lm) * 1.1 / M.rate(lm);
+  if (L.main === 'tesla') d = (1 + 0.3 * lm) * M.dmg(lm) / M.rate(lm);
   if (tierFor(save.level) >= 2 && L.wing !== 'none') {
     const lw = save.lv[L.wing] || 1, Wg = WINGS[L.wing];
     if (L.wing === 'gatling') d += Wg.dmg(lw) / Wg.rate(lw);
     if (L.wing === 'rockets') d += 2 * Wg.dmg(lw) / Wg.rate(lw);
-    if (L.wing === 'flak') d += 2 * 8 * Wg.dmg(lw) * 0.4 / Wg.rate(lw);
+    if (L.wing === 'flak') d += 2 * 8 * Wg.dmg(lw) * 0.15 / Wg.rate(lw);
   }
   return d;
 }
@@ -75,7 +75,7 @@ function startSortie() {
   pShip = buildShip(shipCfg());
   player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, inv: 2, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0 };
   sortie = { stage: st, wave: 0, phase: 'intro', t: 2.6, waveT: 0, spawnT: 0, kills: 0, scrap: 0, xp: 0, bombs: save.bombs,
-    boss: null, diff: 1 + 0.35 * (st - 1), bs: 1 + 0.06 * (st - 1), rageSaid: false, lowWarn: 0 };
+    boss: null, diff: 1 + 0.45 * (st - 1), bs: 1 + 0.06 * (st - 1), rageSaid: false, lowWarn: 0 };
   bullets = []; ebullets = []; enemies = []; pickups = []; fx = []; texts = []; arcs = [];
   banner = { big: 'STAGE ' + st, sub: THEMES[(st - 1) % THEMES.length].name.toUpperCase(), life: 2.6 };
   state = 'play';
@@ -86,7 +86,7 @@ function endSortie(won) {
   const S = sortie;
   const earned = won ? S.scrap : Math.floor(S.scrap * 0.6);
   save.scrap += earned;
-  save.bombs = Math.max(1, S.bombs);
+  save.bombs = S.bombs;
   if (won) { save.stage++; save.best = Math.max(save.best, save.stage); }
   writeSave();
   state = 'result';
@@ -159,7 +159,7 @@ function bossType() { return BOSS_ORDER[(sortie.stage - 1) % BOSS_ORDER.length];
 function spawnBoss() {
   const t = bossType();
   const b = spawn(t, W / 2, -50, { mv: 'boss', ty: t === 'colossus' ? 80 : 90, wait: 1.5, ai: 0, at: null });
-  b.hp = b.max = ETYPES[t].hp * (1 + 0.45 * (sortie.stage - 1));
+  b.hp = b.max = ETYPES[t].hp * (1 + 0.6 * (sortie.stage - 1));
   sortie.boss = b;
   AU.play('roar');
 }
@@ -210,7 +210,7 @@ function nearestEnemy(x, y, range, skip) {
 function fireMain() {
   const m = save.load.main, lv = save.lv[m] || 1, M = MAINS[m], fr = pShip[0], nx = player.x + fr.nose.x, ny = player.y + fr.nose.y, dmg = M.dmg(lv);
   if (m === 'repeater') {
-    const n = lv < 3 ? 2 : lv < 5 ? 3 : 4, sp = n === 2 ? 6 : n === 3 ? 5 : 4.5;
+    const n = lv < 3 ? 2 : 3, sp = n === 2 ? 6 : 5;
     for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2); pb(nx + o * sp, ny, o * 12, -380, dmg, 'slug'); }
     AU.play('shoot');
   } else if (m === 'scatter') {
@@ -222,7 +222,7 @@ function fireMain() {
     for (const o of xs) pb(nx + o, ny, 0, -270, dmg, 'shell', { pierce: 1 + (lv >> 1), r: 3, hit: new Set() });
     AU.play('cannon');
   } else if (m === 'tesla') {
-    let src = { x: nx, y: ny }, t = nearestEnemy(nx, ny - 30, 140);
+    let src = { x: nx, y: ny }, t = nearestEnemy(nx, ny - 30, 240);
     const hit = new Set();
     if (!t) { arcs.push({ pts: jag(nx, ny, nx + rnd(-20, 20), ny - rnd(30, 50)), life: 0.07 }); return; }
     for (let k = 0; k <= lv && t; k++) {
@@ -235,9 +235,9 @@ function fireMain() {
 function fireWing() {
   const w = save.load.wing; if (pst.tier < 2 || w === 'none') return;
   const lv = save.lv[w] || 1, Wg = WINGS[w], dmg = Wg.dmg(lv), wm = pShip[0].wings;
-  if (w === 'gatling') { player.wa ^= 1; const m = wm[player.wa]; pb(player.x + m.x, player.y + m.y, m.x > 0 ? 25 : -25, -400, dmg, 'slug'); }
+  if (w === 'gatling') { player.wa ^= 1; const m = wm[player.wa]; pb(player.x + m.x, player.y + m.y, m.x > 0 ? -12 : 12, -400, dmg, 'slug'); }
   if (w === 'rockets') { for (const m of wm) pb(player.x + m.x, player.y + m.y, m.x > 0 ? 60 : -60, -60, dmg, 'rocket', { r: 3 }); AU.play('rocket'); }
-  if (w === 'flak') for (const m of wm) pb(player.x + m.x, player.y + m.y, m.x * 2, -230, dmg, 'flak', { fuse: 0.42, r: 3 });
+  if (w === 'flak') for (const m of wm) pb(player.x + m.x, player.y + m.y, m.x * 2, -230, dmg, 'flak', { fuse: 0.9, r: 3 });
 }
 function jag(x1, y1, x2, y2) {
   const pts = [[x1, y1]], n = 5;
@@ -351,7 +351,7 @@ function updateDirector(dt) {
   if (S.phase === 'intro') { S.t -= dt; if (S.t <= 0) nextWave(); return; }
   if (S.phase === 'wave') {
     S.waveT -= dt; S.spawnT -= dt;
-    if (S.waveT > 0 && S.spawnT <= 0) { spawnPattern(pickPattern()); S.spawnT = Math.max(1.3, 3.1 - S.wave * 0.22 - (S.stage - 1) * 0.12) * rnd(0.85, 1.15); }
+    if (S.waveT > 0 && S.spawnT <= 0) { spawnPattern(pickPattern()); S.spawnT = Math.max(1.0, 3.0 - S.wave * 0.22 - (S.stage - 1) * 0.2) * rnd(0.85, 1.15); }
     if (S.waveT <= 0 && (enemies.length === 0 || S.waveT < -7)) {
       if (S.wave >= WAVES) { S.phase = 'warn'; S.t = 3.4; banner = { big: 'WARNING', sub: BOSS_NAMES[bossType()] + ' APPROACHES', life: 3.4, warn: 1 }; AU.play('siren'); AU.startMusic('boss'); }
       else nextWave();
@@ -392,7 +392,7 @@ function updateEnemies(dt) {
     const d = ETYPES[e.type];
     if (d.fire && player.alive && e.y > 4 && e.y < H - 70 && !(e.mv === 'hover' && e.t > e.hold)) {
       e.fireT -= dt;
-      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(1.6, 1 + 0.08 * (sortie.stage - 1)); FIRE[e.type](e); }
+      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(1.6, 0.8 + 0.1 * (sortie.stage - 1)); FIRE[e.type](e); }
     }
     if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 120); } }
     // body collision

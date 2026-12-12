@@ -148,7 +148,7 @@ function shipFrame(cfg, f) {
   // main gun at nose
   const lv = cfg.mainLv || 1, ny = top;
   if (cfg.main === 'repeater') {
-    const n = lv < 3 ? 1 : lv < 5 ? 2 : 3;
+    const n = lv < 3 ? 1 : 2;
     for (let i = 0; i < n; i++) { const dx = 1 + i * 2; P.m(cx - 1 - dx, ny - 3 + i, 1, 6, PAL.irL); P.m(cx - 1 - dx, ny + 1 + i, 1, 1, PAL.br); }
   } else if (cfg.main === 'scatter') {
     P.r(cx - 2, ny - 1, 4, 5, PAL.br); P.r(cx - 3, ny - 3, 6, 2, PAL.brL); P.r(cx - 1, ny - 3, 2, 1, '#1a0c08');

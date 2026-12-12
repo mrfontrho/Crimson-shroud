@@ -2,14 +2,14 @@
 // ---- Game data: weapons, armour, engines, hulls, enemies ----
 
 const MAINS = {
-  repeater: { name: 'Brass Repeater', desc: 'Rapid twin slugs. Upgrades add barrels.', price: 0, req: 1, up: 160,
+  repeater: { name: 'Brass Repeater', desc: 'Rapid twin slugs. Upgrades add barrels.', price: 0, req: 1, up: 280,
     rate: l => 0.115 - 0.007 * l, dmg: l => 4 + 1.3 * l },
   scatter: { name: 'Blunderbuss', desc: 'A roaring fan of grapeshot. Deadly up close.', price: 450, req: 2, up: 230,
     rate: l => 0.26 - 0.012 * l, dmg: l => 3.2 + 0.9 * l },
   cannon: { name: 'Steam Cannon', desc: 'Slow, heavy shells that pierce and burst.', price: 1200, req: 4, up: 330,
     rate: l => 0.46 - 0.025 * l, dmg: l => 22 + 8 * l },
   tesla: { name: 'Tesla Coil', desc: 'Lightning leaps between foes. Never misses.', price: 2400, req: 6, up: 460,
-    rate: l => 0.17 - 0.008 * l, dmg: l => 6 + 2.6 * l },
+    rate: l => 0.17 - 0.008 * l, dmg: l => 10 + 4 * l },
 };
 
 const WINGS = {
@@ -19,7 +19,7 @@ const WINGS = {
   rockets: { name: 'Seeker Rockets', desc: 'Clockwork-guided rockets hunt their prey.', price: 900, req: 3, up: 260,
     rate: l => 0.95 - 0.07 * l, dmg: l => 14 + 6 * l },
   flak: { name: 'Flak Mortars', desc: 'Shells burst into clouds of shrapnel.', price: 1500, req: 5, up: 340,
-    rate: l => 0.85 - 0.05 * l, dmg: l => 5 + 2 * l },
+    rate: l => 0.85 - 0.05 * l, dmg: l => 6 + 2.5 * l },
 };
 
 const ARMORS = {
@@ -31,7 +31,7 @@ const ARMORS = {
 
 const ENGINES = {
   coal: { name: 'Coal Boiler', desc: 'One stack of honest steam.', price: 0, req: 1, spd: 1, regen: 0 },
-  twin: { name: 'Twin Boilers', desc: 'Double the pressure, double the speed.', price: 950, req: 4, spd: 1.2, regen: 0 },
+  twin: { name: 'Twin Boilers', desc: 'Double the pressure: faster, and slowly mends the shield.', price: 950, req: 4, spd: 1.2, regen: 0.4 },
   aether: { name: 'Aether Turbine', desc: 'A glowing core. Faster, and slowly mends the shield.', price: 3400, req: 8, spd: 1.32, regen: 1.2 },
 };
 
@@ -43,23 +43,23 @@ const HULLS = [
 ];
 
 const tierFor = l => (l >= 12 ? 4 : l >= 7 ? 3 : l >= 3 ? 2 : 1);
-const xpNeed = l => Math.round(90 * Math.pow(l, 1.5));
+const xpNeed = l => Math.round(110 * Math.pow(l, 1.7));
 const BOMB_PRICE = 120;
 const bombCap = tier => 2 + tier;
 const WAVES = 5;
 
 const ETYPES = {
-  gyro: { hp: 12, rx: 7, ry: 7, scrap: 8, xp: 5, fire: 2.6 },
-  hornet: { hp: 9, rx: 6, ry: 8, scrap: 10, xp: 5, fire: 0 },
-  wyrm: { hp: 26, rx: 10, ry: 9, scrap: 18, xp: 10, fire: 2.2 },
-  drake: { hp: 150, rx: 17, ry: 14, scrap: 70, xp: 45, fire: 2.2 },
-  gunship: { hp: 95, rx: 14, ry: 12, scrap: 50, xp: 32, fire: 2.1 },
-  zeppelin: { hp: 420, rx: 15, ry: 28, scrap: 160, xp: 100, fire: 2.8 },
-  strider: { hp: 50, rx: 9, ry: 9, scrap: 30, xp: 18, fire: 1.9, ground: 1 },
-  bunker: { hp: 70, rx: 9, ry: 9, scrap: 28, xp: 16, fire: 2.5, ground: 1 },
-  colossus: { hp: 1700, rx: 38, ry: 26, scrap: 900, xp: 400, boss: 1 },
-  elder: { hp: 1600, rx: 34, ry: 24, scrap: 900, xp: 400, boss: 1 },
-  clockwyrm: { hp: 1900, rx: 34, ry: 24, scrap: 1000, xp: 450, boss: 1 },
+  gyro: { hp: 12, rx: 7, ry: 7, scrap: 4, xp: 5, fire: 2.6 },
+  hornet: { hp: 9, rx: 6, ry: 8, scrap: 5, xp: 5, fire: 0 },
+  wyrm: { hp: 26, rx: 10, ry: 9, scrap: 9, xp: 10, fire: 2.2 },
+  drake: { hp: 150, rx: 17, ry: 14, scrap: 35, xp: 45, fire: 2.2 },
+  gunship: { hp: 95, rx: 14, ry: 12, scrap: 25, xp: 32, fire: 2.1 },
+  zeppelin: { hp: 420, rx: 15, ry: 28, scrap: 80, xp: 100, fire: 2.8 },
+  strider: { hp: 50, rx: 9, ry: 9, scrap: 15, xp: 18, fire: 1.9, ground: 1 },
+  bunker: { hp: 70, rx: 9, ry: 9, scrap: 14, xp: 16, fire: 2.5, ground: 1 },
+  colossus: { hp: 1700, rx: 38, ry: 26, scrap: 450, xp: 400, boss: 1 },
+  elder: { hp: 1600, rx: 34, ry: 24, scrap: 450, xp: 400, boss: 1 },
+  clockwyrm: { hp: 1900, rx: 34, ry: 24, scrap: 500, xp: 450, boss: 1 },
 };
 const BOSS_NAMES = { colossus: 'BRASS COLOSSUS', elder: 'ELDER WYRM', clockwyrm: 'CLOCKWORK DRAGON' };
 const BOSS_ORDER = ['colossus', 'elder', 'clockwyrm'];
