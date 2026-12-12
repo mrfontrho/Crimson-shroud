@@ -165,37 +165,58 @@ function spawnBoss() {
 }
 
 // ---------- enemy fire ----------
-function eb(x, y, vx, vy, kind = 'orb') { const s = sortie.bs; ebullets.push({ x, y, vx: vx * s, vy: vy * s, kind, r: kind === 'big' ? 4 : 2.5, t: 0 }); }
+// Enemy projectiles. Collision radius (r) sits a little inside the visible core so a hit always looks like a hit.
+// dmg is per-type base damage; halo is a soft glow drawn underneath so shots read against busy terrain.
+const EB = {
+  orb: { r: 3, dmg: 12, halo: '#ffb040' },   // brass shot: drones, walkers
+  rivet: { r: 2.5, dmg: 10, halo: '#ffe0a0' }, // fast hot rivet: gunships, bunkers
+  cog: { r: 4.5, dmg: 17, halo: '#ffd060' },  // slow spinning cog: zeppelins, Colossus
+  big: { r: 4.5, dmg: 20, halo: '#ff5040' },  // heavy shell: boss aimed shots
+  fire: { r: 3, dmg: 14, halo: '#ff6020' },   // dragonfire
+  ember: { r: 2.5, dmg: 9, halo: '#ff9030' }, // drifting embers: Elder Wyrm rain
+  bolt: { r: 3, dmg: 13, halo: '#c07aff' },   // aether bolt: Clockwork Dragon
+};
+function eb(x, y, vx, vy, kind = 'orb') { const s = sortie.bs; ebullets.push({ x, y, vx: vx * s, vy: vy * s, kind, r: EB[kind].r, t: 0, ph: Math.random() * 6.28 }); }
 function aimFrom(x, y, spd, spread = 0, kind) { const a = Math.atan2(player.y - y, player.x - x) + spread; eb(x, y, Math.cos(a) * spd, Math.sin(a) * spd, kind); }
 function ringFrom(x, y, n, spd, off = 0, kind) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + off; eb(x, y, Math.cos(a) * spd, Math.sin(a) * spd, kind); } }
+// a horizontal wall of shots with one guaranteed gap, sized to the current hull's hitbox
+function curtain(y, kind, spd) {
+  const gw = 2 * (pst.hb[0] + EB[kind].r) + 30, gc = clamp(player.x + rnd(-70, 70), gw / 2 + 8, W - 16 - gw / 2);
+  for (let x = 6; x < W - 10; x += 15) if (Math.abs(x - gc) > gw / 2) eb(x, y, 0, spd, kind);
+}
 
 const FIRE = {
   gyro: e => aimFrom(e.x, e.y, 85),
   wyrm: e => aimFrom(e.x, e.y + 6, 95, 0, 'fire'),
-  drake: e => { for (let i = -3; i <= 3; i++) aimFrom(e.x, e.y + 14, 100 + Math.random() * 25, i * 0.11, 'fire'); AU.play('roar'); },
+  drake: e => { for (let i = -2; i <= 2; i++) aimFrom(e.x, e.y + 14, 105, i * 0.21, 'fire'); AU.play('roar'); },
   gunship: e => { e.burst = 4; e.burstT = 0; },
-  zeppelin: e => { e.rc = (e.rc || 0) + 1; ringFrom(e.x, e.y, 12, 70, e.rc * 0.13); },
+  zeppelin: e => { e.rc = (e.rc || 0) + 1; ringFrom(e.x, e.y, 10, 62, e.rc * 0.31, 'cog'); },
   strider: e => aimFrom(e.x, e.y, 95),
-  bunker: e => { for (let i = -1; i <= 1; i++) aimFrom(e.x, e.y, 85, i * 0.22); },
+  bunker: e => { for (let i = -1; i <= 1; i++) aimFrom(e.x, e.y, 115, i * 0.26, 'rivet'); },
 };
 
 const BOSS_AT = {
   colossus: [
-    { n: 4, iv: 0.35, f: e => { for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) { const a = Math.PI / 2 + k * 0.17 + s * 0.12; eb(e.x + s * 30, e.y + 32, Math.cos(a) * 100, Math.sin(a) * 100); } } },
-    { n: 8, iv: 0.12, f: e => aimFrom(e.x, e.y + 26, 150, 0, 'big') },
-    { n: 3, iv: 0.5, f: (e, i) => ringFrom(e.x, e.y + 10, 18, 80, i * 0.17) },
+    // twin arm fans of cogs: lanes open between the two arms and between cogs
+    { n: 3, iv: 0.55, f: (e, i) => { for (const s of [-1, 1]) for (let k = -1; k <= 2; k++) { const a = Math.PI / 2 + (k - 0.5) * 0.24 + s * 0.2 + (i % 2) * 0.12; eb(e.x + s * 30, e.y + 32, Math.cos(a) * 85, Math.sin(a) * 85, 'cog'); } } },
+    { n: 6, iv: 0.16, f: e => aimFrom(e.x, e.y + 26, 150, 0, 'big') },
+    // rings rotate half a step each time so the safe lane moves
+    { n: 3, iv: 0.6, f: (e, i) => ringFrom(e.x, e.y + 10, 16, 78, i * Math.PI / 16, 'orb') },
     { n: 1, iv: 0.2, f: e => { spawn('gyro', e.x - 40, e.y, { vy: 60, wa: 20 }); spawn('gyro', e.x + 40, e.y, { vy: 60, wa: 20, ph: 2 }); } },
   ],
   elder: [
-    { n: 26, iv: 0.07, f: (e, i) => { const a = Math.PI / 2 + Math.sin(i / 26 * Math.PI * 2) * 0.9; for (const o of [-0.16, 0, 0.16]) eb(e.x, e.y + 30, Math.cos(a + o) * 130, Math.sin(a + o) * 130, 'fire'); } },
-    { n: 4, iv: 0.35, f: e => { for (let k = -3; k <= 3; k++) aimFrom(e.x, e.y + 30, 110, k * 0.13, 'fire'); AU.play('roar'); } },
+    // walls of fire with one gap you must find
+    { n: 4, iv: 0.95, f: e => { curtain(e.y + 30, 'fire', 85); AU.play('roar'); } },
+    { n: 3, iv: 0.45, f: e => { for (let k = -2; k <= 2; k++) aimFrom(e.x, e.y + 30, 112, k * 0.21, 'fire'); } },
     { n: 1, iv: 0.2, f: e => { for (let k = -1; k <= 1; k++) spawn('wyrm', e.x + k * 40, e.y, { vy: 55, wa: 30, ph: k }); } },
-    { n: 22, iv: 0.08, f: () => eb(rnd(10, W - 14), -5, rnd(-10, 10), rnd(95, 140), 'fire') },
+    // ember rain falls in lanes, never two neighbouring lanes in a row
+    { n: 20, iv: 0.12, f: e => { let l; do l = (Math.random() * 12) | 0; while (Math.abs(l - (e.lastLane ?? -9)) < 2); e.lastLane = l; eb(14 + l * 20 + rnd(-4, 4), -5, 0, rnd(90, 120), 'ember'); } },
   ],
   clockwyrm: [
-    { n: 5, iv: 0.3, f: (e, i) => ringFrom(e.x, e.y + 10, 14, 85, i * 0.22, 'bolt') },
-    { n: 26, iv: 0.07, f: (e, i) => { const a = Math.PI / 2 + Math.sin(i / 26 * Math.PI * 2) * 1.0; eb(e.x - 14, e.y + 28, Math.cos(a) * 140, Math.sin(a) * 140, 'bolt'); eb(e.x + 14, e.y + 28, Math.cos(Math.PI - a) * 140, Math.sin(Math.PI - a) * 140, 'bolt'); } },
-    { n: 10, iv: 0.1, f: e => aimFrom(e.x, e.y + 26, 160, rnd(-0.1, 0.1), 'big') },
+    // 3-arm rotating spiral of aether bolts: wide gaps between arms, weave through
+    { n: 30, iv: 0.09, f: (e, i) => { for (let k = 0; k < 3; k++) { const a = i * 0.23 + k * Math.PI * 2 / 3; eb(e.x, e.y + 16, Math.cos(a) * 95, Math.sin(a) * 95, 'bolt'); } } },
+    { n: 4, iv: 0.45, f: (e, i) => ringFrom(e.x, e.y + 10, 14, 82, i * Math.PI / 14, 'cog') },
+    { n: 6, iv: 0.14, f: e => aimFrom(e.x, e.y + 26, 160, rnd(-0.06, 0.06), 'big') },
     { n: 1, iv: 0.2, f: e => { spawn('gunship', e.x - 50, e.y - 10, { mv: 'hover', ty: e.y + 30, hold: 5, wa: 10, exitV: 40 }); spawn('gunship', e.x + 50, e.y - 10, { mv: 'hover', ty: e.y + 30, hold: 5, wa: 10, exitV: 40 }); } },
   ],
 };
@@ -395,7 +416,7 @@ function updateEnemies(dt) {
       e.fireT -= dt;
       if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(2, 0.92 + 0.12 * (sortie.stage - 1)); FIRE[e.type](e); }
     }
-    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 120); } }
+    if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 150, 0, 'rivet'); } }
     // body collision: each enemy can ram you at most once per 0.5s while overlapping
     e.touchT = (e.touchT || 0) - dt;
     if (!e.ground && player.alive && e.touchT <= 0 && ((e.x - player.x) / (e.rx + pst.hb[0])) ** 2 + ((e.y - player.y) / (e.ry + pst.hb[1])) ** 2 < 1) {
@@ -462,9 +483,10 @@ function updateBullets(dt) {
 function updateEBullets(dt) {
   for (const b of ebullets) {
     b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
-    if (b.y > H + 10 || b.y < -20 || b.x < -10 || b.x > W + 10 || (b.kind === 'fire' && b.t > 3.2)) { b.dead = 1; continue; }
+    if (b.y > H + 10 || b.y < -20 || b.x < -10 || b.x > W + 10 || ((b.kind === 'fire' || b.kind === 'ember') && b.t > 4)) { b.dead = 1; continue; }
+    if (b.kind === 'ember') b.x += Math.sin(b.t * 5 + b.ph) * 22 * dt;
     if (player.alive && ((b.x - player.x) / (pst.hb[0] + b.r)) ** 2 + ((b.y - player.y) / (pst.hb[1] + b.r)) ** 2 < 1) {
-      b.dead = 1; hurtPlayer((b.kind === 'big' ? 20 : b.kind === 'fire' ? 14 : 12) * sortie.dm);
+      b.dead = 1; hurtPlayer(EB[b.kind].dmg * sortie.dm); sparks(b.x, b.y, 5, EB[b.kind].halo);
     }
   }
   ebullets = ebullets.filter(b => !b.dead);
@@ -579,8 +601,13 @@ function drawWorld() {
   }
   // enemy bullets
   for (const b of ebullets) {
-    const s = b.kind === 'fire' ? SP.fire[Math.floor(b.t * 14) % 2] : SP[b.kind] || SP.orb;
-    dspr(s, b.x, b.y);
+    const h = EB[b.kind], pulse = 1 + (Math.floor(time * 10 + b.ph) % 2);
+    ctx.globalAlpha = 0.28; ctx.fillStyle = h.halo; ctx.beginPath(); ctx.arc(Math.round(b.x), Math.round(b.y), h.r + 3 + pulse, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  for (const b of ebullets) {
+    const sp = SP['e_' + b.kind], s = Array.isArray(sp) ? sp[Math.floor(b.t * 12) % sp.length] : sp;
+    if (b.kind === 'rivet') { ctx.save(); ctx.translate(Math.round(b.x), Math.round(b.y)); ctx.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2); ctx.drawImage(s.img, -s.w / 2, -s.h / 2); ctx.restore(); }
+    else dspr(s, b.x, b.y);
   }
   // fx
   for (const f of fx) {

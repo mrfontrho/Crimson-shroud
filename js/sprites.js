@@ -277,6 +277,17 @@ function buildSprites() {
   S.big = spr(11, 11, P => { P.e(5.5, 5.5, 4.4, 4.4, PAL.redL); P.e(5, 5, 2.4, 2.4, PAL.glowL); }, { ol: '#5a0808', bevel: false });
   S.fire = [0, 1].map(f => spr(9, 9, P => { P.e(4.5, 4.5, f ? 3.6 : 3.1, f ? 3.1 : 3.6, '#ff5a10'); P.e(4.5, 4.5, 1.8, 1.8, PAL.glowL); }, { ol: '#7a1404', bevel: false }));
   S.bolt = spr(8, 8, P => { P.e(4, 4, 3, 3, PAL.purL); P.e(4, 4, 1.4, 1.4, '#ffffff'); }, { ol: PAL.purD, bevel: false });
+  // enemy projectiles (larger, each family with its own shape and colour)
+  S.e_orb = spr(11, 11, P => { P.e(5.5, 5.5, 4.2, 4.2, '#ff8a1a'); P.e(5.5, 5.5, 2.8, 2.8, PAL.glow); P.e(4.8, 4.8, 1.4, 1.4, PAL.glowL); }, { ol: '#5a1404', bevel: false });
+  S.e_rivet = spr(7, 13, P => { P.e(3.5, 7.5, 2.4, 4.6, '#ffd890'); P.r(2, 2, 3, 3, PAL.irH); P.e(3.5, 8, 1.1, 2.6, '#ffffff'); }, { ol: '#6a2a08', bevel: false });
+  S.e_cog = [0, 1, 2].map(f => spr(15, 15, P => {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + f * 0.26; P.r(7.5 + Math.cos(a) * 5.6 - 1.2, 7.5 + Math.sin(a) * 5.6 - 1.2, 2.4, 2.4, PAL.brL); }
+    P.e(7.5, 7.5, 5, 5, PAL.br); P.e(7.5, 7.5, 3, 3, '#ffe070'); P.e(7.5, 7.5, 1.3, 1.3, '#3a1a08');
+  }, { ol: '#4a2408', bevel: false }));
+  S.e_big = [0, 1].map(f => spr(15, 15, P => { P.e(7.5, 7.5, 6, 6, '#c01818'); P.e(7.5, 7.5, f ? 4.4 : 4, f ? 4.4 : 4, PAL.redL); P.e(6.8, 6.8, 2.2, 2.2, '#fff0c0'); }, { ol: '#3a0404', bevel: false }));
+  S.e_fire = [0, 1].map(f => spr(13, 13, P => { P.e(6.5, 6.5, f ? 5 : 4.4, f ? 4.4 : 5, '#e83a08'); P.e(6.5, 6.5, 3.4, 3.4, '#ff8a20'); P.e(6.5, 6.5, 1.8, 1.8, PAL.glowL); }, { ol: '#5a0c02', bevel: false }));
+  S.e_ember = [0, 1].map(f => spr(9, 9, P => { P.e(4.5, 4.5, f ? 3.4 : 2.8, f ? 2.8 : 3.4, '#ff7a18'); P.e(4.5, 4.5, 1.4, 1.4, '#fff8b0'); }, { ol: '#6a1a04', bevel: false }));
+  S.e_bolt = [0, 1].map(f => spr(13, 13, P => { P.e(6.5, 6.5, 4.6, 4.6, PAL.pur); P.e(6.5, 6.5, 3.2, 3.2, PAL.purL); P.e(6.5, 6.5, f ? 1.8 : 1.2, f ? 1.8 : 1.2, '#ffffff'); if (f) { P.r(6, 0.5, 1, 2, PAL.purL); P.r(6, 10.5, 1, 2, PAL.purL); } else { P.r(0.5, 6, 2, 1, PAL.purL); P.r(10.5, 6, 2, 1, PAL.purL); } }, { ol: PAL.purD, bevel: false }));
   S.slug = spr(4, 7, P => { P.r(1, 1, 2, 5, PAL.brH); P.r(1, 4, 2, 2, PAL.br); }, { ol: '#5a3a10', bevel: false });
   S.pellet = spr(4, 4, P => P.r(1, 1, 2, 2, '#ffe8a0'), { ol: '#6a3a10', bevel: false });
   S.shell = spr(7, 10, P => { P.e(3.5, 4, 2.2, 3, PAL.irH); P.r(1.5, 5, 4, 3, PAL.br); }, { bevel: false });
