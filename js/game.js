@@ -37,7 +37,7 @@ function shipCfg(over = {}) {
 }
 function stats(over = {}) {
   const L = Object.assign({}, save.load, over), a = ARMORS[L.armor], e = ENGINES[L.engine], tier = tierFor(save.level);
-  return { maxHp: Math.round(110 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier };
+  return { maxHp: Math.round(110 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier, hb: HITBOX[tier - 1] };
 }
 function dpsOf(L) {
   const lm = save.lv[L.main] || 1, M = MAINS[L.main];
@@ -398,7 +398,7 @@ function updateEnemies(dt) {
     if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 120); } }
     // body collision: each enemy can ram you at most once per 0.5s while overlapping
     e.touchT = (e.touchT || 0) - dt;
-    if (!e.ground && player.alive && e.touchT <= 0 && Math.abs(e.x - player.x) < e.rx + 4 && Math.abs(e.y - player.y) < e.ry + 4) {
+    if (!e.ground && player.alive && e.touchT <= 0 && ((e.x - player.x) / (e.rx + pst.hb[0])) ** 2 + ((e.y - player.y) / (e.ry + pst.hb[1])) ** 2 < 1) {
       e.touchT = 0.5;
       hurtPlayer((e.boss ? 40 : 28) * sortie.dm);
       if (!e.boss) damage(e, 40);
@@ -463,7 +463,7 @@ function updateEBullets(dt) {
   for (const b of ebullets) {
     b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y > H + 10 || b.y < -20 || b.x < -10 || b.x > W + 10 || (b.kind === 'fire' && b.t > 3.2)) { b.dead = 1; continue; }
-    if (player.alive && (b.x - player.x) ** 2 + (b.y - player.y) ** 2 < (b.r + 4) ** 2) {
+    if (player.alive && ((b.x - player.x) / (pst.hb[0] + b.r)) ** 2 + ((b.y - player.y) / (pst.hb[1] + b.r)) ** 2 < 1) {
       b.dead = 1; hurtPlayer((b.kind === 'big' ? 20 : b.kind === 'fire' ? 14 : 12) * sortie.dm);
     }
   }

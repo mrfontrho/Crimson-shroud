@@ -42,6 +42,8 @@ const HULLS = [
   { name: 'Crimson Dreadnought', lvl: 12 },
 ];
 
+// player hitbox per hull tier: body-shaped oval [half-width, half-height] covering fuselage and inner wings
+const HITBOX = [[6, 10], [8, 12], [11, 14], [13, 16]];
 const tierFor = l => (l >= 12 ? 4 : l >= 7 ? 3 : l >= 3 ? 2 : 1);
 const xpNeed = l => Math.round(110 * Math.pow(l, 1.7));
 const BOMB_PRICE = 120;
