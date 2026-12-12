@@ -73,7 +73,7 @@ function startSortie() {
   newTerrain(st);
   pst = stats();
   pShip = buildShip(shipCfg());
-  player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, inv: 2, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0 };
+  player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, hitT: 0, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0 };
   sortie = { stage: st, wave: 0, phase: 'intro', t: 2.6, waveT: 0, spawnT: 0, kills: 0, scrap: 0, xp: 0, bombs: save.bombs,
     boss: null, diff: 1 + 0.45 * (st - 1), bs: 1.1 + 0.08 * (st - 1), dm: 1 + 0.1 * (st - 1), rageSaid: false, lowWarn: 0 };
   bullets = []; ebullets = []; enemies = []; pickups = []; fx = []; texts = []; arcs = [];
@@ -290,8 +290,9 @@ function ring(x, y, col, R = 60) { fx.push({ k: 'rg', x, y, r: 4, R, life: 0.5, 
 function ftext(x, y, s, col = '#ffe870') { texts.push({ x, y, s, col, life: 0.9 }); }
 
 function hurtPlayer(dmg) {
-  if (player.inv > 0 || !player.alive) return;
-  player.hp -= dmg * (1 - pst.dr); player.inv = 0.6; shake = 6;
+  if (!player.alive) return;
+  // no invulnerability: every hit counts, even several in the same frame
+  player.hp -= dmg * (1 - pst.dr); player.hitT = 0.12; shake = 6;
   sparks(player.x, player.y, 8, '#ff8040'); AU.play('hurt');
   if (player.hp <= 0) {
     player.hp = 0; player.alive = false; player.dead = 0;
@@ -332,7 +333,7 @@ function updatePlayer(dt) {
   player.tx = clamp(player.tx, 12, W - 22); player.ty = clamp(player.ty, 26, H - 18);
   const dx = player.tx - player.x, dy = player.ty - player.y, d = Math.hypot(dx, dy), mx = pst.spd * 2.2 * dt;
   if (d > mx) { player.x += dx / d * mx; player.y += dy / d * mx; } else { player.x = player.tx; player.y = player.ty; }
-  player.inv -= dt;
+  player.hitT -= dt;
   if (pst.regen) player.hp = Math.min(pst.maxHp, player.hp + pst.regen * dt);
   player.fm -= dt; if (player.fm <= 0) { fireMain(); const m = save.load.main; player.fm += MAINS[m].rate(save.lv[m] || 1); }
   const w = save.load.wing;
@@ -395,8 +396,10 @@ function updateEnemies(dt) {
       if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(2, 0.92 + 0.12 * (sortie.stage - 1)); FIRE[e.type](e); }
     }
     if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 120); } }
-    // body collision
-    if (!e.ground && player.alive && Math.abs(e.x - player.x) < e.rx + 4 && Math.abs(e.y - player.y) < e.ry + 4) {
+    // body collision: each enemy can ram you at most once per 0.5s while overlapping
+    e.touchT = (e.touchT || 0) - dt;
+    if (!e.ground && player.alive && e.touchT <= 0 && Math.abs(e.x - player.x) < e.rx + 4 && Math.abs(e.y - player.y) < e.ry + 4) {
+      e.touchT = 0.5;
       hurtPlayer((e.boss ? 40 : 28) * sortie.dm);
       if (!e.boss) damage(e, 40);
     }
@@ -569,7 +572,7 @@ function drawWorld() {
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.globalAlpha = 1; poly(a.pts);
   }
   // player
-  if (player.alive && !(player.inv > 0 && Math.floor(time * 20) % 2)) {
+  if (player.alive && !(player.hitT > 0 && Math.floor(time * 40) % 2)) {
     const s = pShip[Math.floor(time * 24) % 2];
     dspr(s, player.x, player.y);
     if (save.load.engine === 'aether') { ctx.fillStyle = Math.floor(time * 12) % 2 ? '#c07aff' : '#ffffff'; ctx.fillRect(Math.round(player.x - 1), Math.round(player.y + s.tail.y + 1), 2, 2); }

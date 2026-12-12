@@ -32,7 +32,7 @@ const AU = {
   },
   play(n) {
     if (!this.ctx || !this.sfxOn) return;
-    const now = this.ctx.currentTime, gap = { shoot: 0.07, coin: 0.05, hit: 0.05, pop: 0.03, zap: 0.08, rocket: 0.12 }[n] || 0;
+    const now = this.ctx.currentTime, gap = { shoot: 0.07, coin: 0.05, hit: 0.05, hurt: 0.06, pop: 0.03, zap: 0.08, rocket: 0.12 }[n] || 0;
     if (gap && now - (this.last[n] || 0) < gap) return; this.last[n] = now;
     switch (n) {
       case 'shoot': this.tone(880, 0.05, 'square', 0.025, 0.5); break;
