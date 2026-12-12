@@ -37,7 +37,7 @@ function shipCfg(over = {}) {
 }
 function stats(over = {}) {
   const L = Object.assign({}, save.load, over), a = ARMORS[L.armor], e = ENGINES[L.engine], tier = tierFor(save.level);
-  return { maxHp: Math.round(125 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier };
+  return { maxHp: Math.round(110 + (save.level - 1) * 8 + a.hp + (tier - 1) * 15), dr: a.dr, spd: 150 * a.spd * e.spd, regen: e.regen, tier };
 }
 function dpsOf(L) {
   const lm = save.lv[L.main] || 1, M = MAINS[L.main];
@@ -75,7 +75,7 @@ function startSortie() {
   pShip = buildShip(shipCfg());
   player = { x: W / 2, y: H - 70, tx: W / 2, ty: H - 70, hp: pst.maxHp, inv: 2, fm: 0, fw: 0, wa: 0, alive: true, dead: 0, puff: 0 };
   sortie = { stage: st, wave: 0, phase: 'intro', t: 2.6, waveT: 0, spawnT: 0, kills: 0, scrap: 0, xp: 0, bombs: save.bombs,
-    boss: null, diff: 1 + 0.45 * (st - 1), bs: 1 + 0.06 * (st - 1), rageSaid: false, lowWarn: 0 };
+    boss: null, diff: 1 + 0.45 * (st - 1), bs: 1.1 + 0.08 * (st - 1), dm: 1 + 0.1 * (st - 1), rageSaid: false, lowWarn: 0 };
   bullets = []; ebullets = []; enemies = []; pickups = []; fx = []; texts = []; arcs = [];
   banner = { big: 'STAGE ' + st, sub: THEMES[(st - 1) % THEMES.length].name.toUpperCase(), life: 2.6 };
   state = 'play';
@@ -117,7 +117,7 @@ function gainXP(n) {
 function spawn(type, x, y, o = {}) {
   const d = ETYPES[type], hp = d.hp * (sortie ? sortie.diff : 1);
   const e = Object.assign({ type, x, y, x0: x, y0: y, t: 0, hp, max: hp, rx: d.rx, ry: d.ry, ground: !!d.ground, boss: !!d.boss,
-    flash: 0, fireT: d.fire ? rnd(d.fire * 0.4, d.fire * 1.1) : 99, mv: 'drift', vy: 50, wa: 0, wf: 2, ph: 0, burst: 0, burstT: 0 }, o);
+    flash: 0, fireT: d.fire ? rnd(d.fire * 0.25, d.fire * 0.8) : 99, mv: 'drift', vy: 50, wa: 0, wf: 2, ph: 0, burst: 0, burstT: 0 }, o);
   if (e.ground) e.wy = scroll + (H - y);
   enemies.push(e); return e;
 }
@@ -173,7 +173,7 @@ const FIRE = {
   gyro: e => aimFrom(e.x, e.y, 85),
   wyrm: e => aimFrom(e.x, e.y + 6, 95, 0, 'fire'),
   drake: e => { for (let i = -3; i <= 3; i++) aimFrom(e.x, e.y + 14, 100 + Math.random() * 25, i * 0.11, 'fire'); AU.play('roar'); },
-  gunship: e => { e.burst = 3; e.burstT = 0; },
+  gunship: e => { e.burst = 4; e.burstT = 0; },
   zeppelin: e => { e.rc = (e.rc || 0) + 1; ringFrom(e.x, e.y, 12, 70, e.rc * 0.13); },
   strider: e => aimFrom(e.x, e.y, 95),
   bunker: e => { for (let i = -1; i <= 1; i++) aimFrom(e.x, e.y, 85, i * 0.22); },
@@ -270,7 +270,7 @@ function kill(e) {
   const v = Math.round(d.scrap * sc), n = Math.min(e.boss ? 14 : 6, 1 + Math.floor(v / 22));
   for (let i = 0; i < n; i++) pickups.push({ k: 'gear', x: e.x + rnd(-6, 6), y: e.y + rnd(-6, 6), vx: rnd(-50, 50), vy: rnd(-60, 10), v: Math.ceil(v / n), t: rnd(0, 1) });
   const r = Math.random();
-  if (r < 0.03 || (big && r < 0.15)) pickups.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: -20, t: 0 });
+  if (r < 0.02 || (big && r < 0.08)) pickups.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: -20, t: 0 });
   else if (r < 0.045 || (big && r < 0.2)) pickups.push({ k: 'bombP', x: e.x, y: e.y, vx: 0, vy: -20, t: 0 });
   gainXP(d.xp * sc); sortie.kills++;
   if (e.boss) {
@@ -291,7 +291,7 @@ function ftext(x, y, s, col = '#ffe870') { texts.push({ x, y, s, col, life: 0.9 
 
 function hurtPlayer(dmg) {
   if (player.inv > 0 || !player.alive) return;
-  player.hp -= dmg * (1 - pst.dr); player.inv = 0.8; shake = 5;
+  player.hp -= dmg * (1 - pst.dr); player.inv = 0.6; shake = 6;
   sparks(player.x, player.y, 8, '#ff8040'); AU.play('hurt');
   if (player.hp <= 0) {
     player.hp = 0; player.alive = false; player.dead = 0;
@@ -392,12 +392,12 @@ function updateEnemies(dt) {
     const d = ETYPES[e.type];
     if (d.fire && player.alive && e.y > 4 && e.y < H - 70 && !(e.mv === 'hover' && e.t > e.hold)) {
       e.fireT -= dt;
-      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(1.6, 0.8 + 0.1 * (sortie.stage - 1)); FIRE[e.type](e); }
+      if (e.fireT <= 0) { e.fireT = d.fire * rnd(0.85, 1.2) / Math.min(2, 0.92 + 0.12 * (sortie.stage - 1)); FIRE[e.type](e); }
     }
     if (e.burst > 0) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.13; aimFrom(e.x + (e.burst % 2 ? -9 : 9), e.y + 10, 120); } }
     // body collision
     if (!e.ground && player.alive && Math.abs(e.x - player.x) < e.rx + 4 && Math.abs(e.y - player.y) < e.ry + 4) {
-      hurtPlayer(e.boss ? 30 : 22);
+      hurtPlayer((e.boss ? 40 : 28) * sortie.dm);
       if (!e.boss) damage(e, 40);
     }
   }
@@ -460,8 +460,8 @@ function updateEBullets(dt) {
   for (const b of ebullets) {
     b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.y > H + 10 || b.y < -20 || b.x < -10 || b.x > W + 10 || (b.kind === 'fire' && b.t > 3.2)) { b.dead = 1; continue; }
-    if (player.alive && (b.x - player.x) ** 2 + (b.y - player.y) ** 2 < (b.r + 3.5) ** 2) {
-      b.dead = 1; hurtPlayer(b.kind === 'big' ? 16 : b.kind === 'fire' ? 11 : 10);
+    if (player.alive && (b.x - player.x) ** 2 + (b.y - player.y) ** 2 < (b.r + 4) ** 2) {
+      b.dead = 1; hurtPlayer((b.kind === 'big' ? 20 : b.kind === 'fire' ? 14 : 12) * sortie.dm);
     }
   }
   ebullets = ebullets.filter(b => !b.dead);
@@ -478,7 +478,7 @@ function updatePickups(dt) {
     if (player.alive && d < 12) {
       p.dead = 1;
       if (p.k === 'gear') { sortie.scrap += p.v; AU.play('coin'); }
-      else if (p.k === 'repair') { player.hp = Math.min(pst.maxHp, player.hp + pst.maxHp * 0.25); ftext(p.x, p.y, 'REPAIR', '#8af08a'); AU.play('pickup'); }
+      else if (p.k === 'repair') { player.hp = Math.min(pst.maxHp, player.hp + pst.maxHp * 0.2); ftext(p.x, p.y, 'REPAIR', '#8af08a'); AU.play('pickup'); }
       else if (p.k === 'bombP') { sortie.bombs = Math.min(bombCap(pst.tier), sortie.bombs + 1); ftext(p.x, p.y, '+BOMB', '#ffe870'); AU.play('pickup'); }
     }
     if (p.y > H + 12) p.dead = 1;
