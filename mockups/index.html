@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crimson Shroud — Mockup Lab</title>
+<meta name="claude:search" content="Crimson Shroud mockup lab: live demos of proposed visual upgrades, new weapons, new enemies, a multi-part boss and new gameplay systems, with a pick list to approve.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#120a08; --panel:#1e1310; --line:#3a2418; --brass:#e6b44c; --brassD:#8a6420; --crim:#c8301e; --text:#f0dcc0; --dim:#b39a80; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:20px/1.25 VT323, monospace; }
+body::before { content:""; position:fixed; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); z-index:5; }
+header, section { max-width:1180px; margin:0 auto; padding:0 16px; }
+h1, h2, h3, .px { font-family:"Press Start 2P", monospace; font-weight:400; }
+h1 { color:var(--brass); font-size:22px; line-height:1.5; margin:28px 0 8px; text-shadow:3px 3px 0 #5a1408; }
+h2 { color:var(--brass); font-size:14px; margin:40px 0 6px; padding-top:14px; border-top:2px solid var(--line); }
+h3 { font-size:10px; line-height:1.6; margin:0; color:var(--text); }
+p { margin:6px 0; }
+.lede { color:var(--dim); max-width:70ch; }
+.code { display:inline-block; font-family:"Press Start 2P", monospace; font-size:9px; padding:3px 5px; background:var(--crim); color:#fff; margin-right:6px; vertical-align:2px; }
+.hero { display:grid; grid-template-columns:auto 1fr; gap:24px; align-items:start; margin-top:14px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(286px, 1fr)); gap:14px; margin-top:12px; }
+.card { background:var(--panel); border:2px solid var(--line); padding:8px; display:flex; flex-direction:column; gap:6px; }
+canvas { display:block; width:270px; image-rendering:pixelated; background:#000; border:2px solid #000; margin:0 auto; }
+.hero canvas { width:340px; }
+.desc { font-size:19px; color:var(--text); }
+.why { font-size:18px; color:var(--dim); }
+.tag { font-size:17px; color:#8fd08a; }
+.tag.warn { color:#ffb070; }
+button { font:9px/1 "Press Start 2P", monospace; background:var(--brassD); color:#fff6e0; border:2px solid #000; padding:9px 10px; cursor:pointer; box-shadow:inset -2px -2px 0 rgba(0,0,0,.35), inset 2px 2px 0 rgba(255,255,255,.18); }
+button[aria-pressed="true"] { background:var(--crim); }
+button:focus-visible, input:focus-visible { outline:2px solid var(--brass); outline-offset:2px; }
+ul.find { margin:6px 0; padding-left:20px; }
+ul.find li { margin:3px 0; }
+.picks { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px,1fr)); gap:4px 16px; margin:12px 0; }
+.picks label { display:flex; gap:8px; align-items:center; cursor:pointer; padding:3px 0; }
+.picks input { width:18px; height:18px; accent-color:var(--crim); }
+.out { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0 60px; }
+.out code { font-family:VT323, monospace; font-size:20px; background:#000; padding:6px 10px; border:2px solid var(--line); min-width:200px; }
+@media (max-width:700px) { .hero { grid-template-columns:1fr; } .hero canvas { width:270px; } h1 { font-size:16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CRIMSON SHROUD<br>MOCKUP LAB</h1>
+  <p class="lede">These are live prototypes, drawn with the game's own sprite and terrain code. A scripted autopilot flies each one. Nothing here is in the game yet. Tick what you want built at the bottom, and I'll build only those.</p>
+</header>
+
+<section>
+  <h2>What the review found</h2>
+  <ul class="find">
+    <li><b>Flat depth.</b> The ground, enemies and clouds all scroll as one plane, so the screen reads as a single layer.</li>
+    <li><b>Kills feel light.</b> A kill is one 11-frame sprite with a few sparks. There's no pause, no scorch mark and nothing left behind.</li>
+    <li><b>Still water.</b> Water, lava and ice are static colour bands with no motion of their own.</li>
+    <li><b>No reaction to damage.</b> Enemies look the same at full health and at 5%. The only cue is a white flash.</li>
+    <li><b>Same-shaped enemies.</b> Every enemy drifts down, wobbles and shoots. None asks you to <i>move differently</i>, the way your Repeater does.</li>
+    <li><b>Same-shaped weapons.</b> Most guns fire forward and differ mainly in numbers. The Repeater stands out because it rewards how you fly. The new weapons below all follow that idea.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Before / after</h2>
+  <div class="hero">
+    <div>
+      <canvas data-demo="hero" aria-label="Battle scene with all visual upgrades"></canvas>
+      <p style="text-align:center;margin-top:8px"><button data-for="hero" aria-pressed="true">Showing: proposed</button></p>
+    </div>
+    <div>
+      <p class="desc">This is the same battle with every visual upgrade from V1–V9 switched on: parallax clouds, living water, big explosions, smoke from damaged enemies, weather, a ship that banks, and the juicy HUD. Use the button to switch back to how the game looks today.</p>
+      <p class="why">None of these change hitboxes, damage or spawn rates. They're presentation only. Each card in the next section shows one upgrade on its own with its own toggle.</p>
+      <p class="tag">Performance: everything is drawn with the canvas calls the game already uses. Particles are capped per scene, and the cards pause when scrolled off screen.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>V · Visual upgrades</h2>
+  <div class="grid">
+    <div class="card"><h3><span class="code">V1</span>Depth &amp; parallax</h3><canvas data-demo="V1"></canvas><button data-for="V1">Show</button><p class="desc">A slow cloud layer casts shadows on the ground. A fast foreground wisp layer passes over you, and a light haze pushes the ground back. Enemies cast longer shadows to sell their height.</p></div>
+    <div class="card"><h3><span class="code">V2</span>Living water &amp; lava</h3><canvas data-demo="V2"></canvas><button data-for="V2">Show</button><p class="desc">Sun glints twinkle on open water, and white foam traces the shoreline.</p></div>
+    <div class="card"><h3><span class="code">V2</span>…on Ember Peaks</h3><canvas data-demo="V2b"></canvas><button data-for="V2b">Show</button><p class="desc">On Ember Peaks the same system makes molten bubbles glow in the lava, with sparks at the lava's edge.</p></div>
+    <div class="card"><h3><span class="code">V3</span>Dusk lighting stage</h3><canvas data-demo="V3"></canvas><button data-for="V3">Show</button><p class="desc">The world is dimmed, and each bullet, muzzle flash and engine glows with its own light. This is meant for one late stage or boss, not every stage. It also makes enemy fire easier to read.</p></div>
+    <div class="card"><h3><span class="code">V4</span>Big explosions</h3><canvas data-demo="V4"></canvas><button data-for="V4">Show</button><p class="desc">A kill now gets a white flash, fireball, shockwave ring, rising smoke and burning debris with smoke trails. It also gets a 2–4 frame hit-stop, a screen shake and a scorch mark that scrolls away with the ground.</p></div>
+    <div class="card"><h3><span class="code">V5</span>Damage states</h3><canvas data-demo="V5"></canvas><button data-for="V5">Show</button><p class="desc">Below half health, an enemy trails smoke and throws sparks, so you can tell at a glance which one is nearly dead. Hits spray white sparks off the hull.</p></div>
+    <div class="card"><h3><span class="code">V6</span>Biome weather</h3><canvas data-demo="V6"></canvas><button data-for="V6">Show</button><p class="desc">Each biome gets its own weather, and this card cycles through all four. Rustlands has dust and light shafts, Ember Peaks has falling ash and rising embers, Frostspire has snow with drifting flakes up close, and Verdant Mire has fog banks and fireflies.</p></div>
+    <div class="card"><h3><span class="code">V7</span>Banking &amp; contrails</h3><canvas data-demo="V7"></canvas><button data-for="V7">Show</button><p class="desc">The ship leans into turns, leaves white contrails from its wingtips and flickers its afterburner. Movement already matters for the Repeater, and this lets you see that you're moving.</p></div>
+    <div class="card"><h3><span class="code">V8</span>Boss entrance</h3><canvas data-demo="V8"></canvas><button data-for="V8">Show</button><p class="desc">Letterbox bars slide in and the boss's huge shadow passes overhead first. The screen rumbles, then the boss drops in with a shockwave and a name card. The whole entrance runs about 4 seconds, and you can't be hit during it.</p></div>
+    <div class="card"><h3><span class="code">V9</span>Juicy HUD</h3><canvas data-demo="V9"></canvas><button data-for="V9">Show</button><p class="desc">A chain counter grows and changes colour as you keep killing. Gears fly into the $ counter, which flashes as they land, and score pops up where enemies die. The screen edges pulse red at low shield.</p><p class="tag warn">The chain could multiply scrap. I'd show it as score only unless you want an economy change.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>W · New weapons (all driven by how you fly)</h2>
+  <p class="lede">Each one follows the Repeater's lesson: <i>how you fly</i> decides what the gun does. W1–W4 are main guns and W5–W7 are wing mounts. All would be bought in the hangar like the current weapons.</p>
+  <div class="grid">
+    <div class="card"><h3><span class="code">W1</span>Chain Harpoon</h3><canvas data-demo="W1"></canvas><p class="desc">It fires a harpoon that sticks in a large enemy and ticks damage. The chain between you and it cuts anything you <b>sweep it through</b>. Hold still to reel the target toward you and take more damage from it.</p></div>
+    <div class="card"><h3><span class="code">W2</span>Gyro Sawblade</h3><canvas data-demo="W2"></canvas><p class="desc">It throws a spinning blade that flies forward, then homes back to <b>wherever you are now</b>. Where you fly bends its return path through crowds, and it hits each enemy on the way out and back.</p></div>
+    <div class="card"><h3><span class="code">W3</span>Dragonbreath Bellows</h3><canvas data-demo="W3"></canvas><p class="desc">A short-range flamethrower whose stream lags behind like a hose, so strafing paints a <b>wide arc</b> and holding still gives a long lance. Flame that lands sets the ground burning for a few seconds.</p></div>
+    <div class="card"><h3><span class="code">W4</span>Mortar Battery</h3><canvas data-demo="W4"></canvas><p class="desc">It lobs shells at a reticle that sits <b>farther ahead the higher up the screen you fly</b>. Shells crush ground targets, and the blast also erases enemy bullets inside it. It is slow but heavy, and the risk is flying forward to reach the targets.</p></div>
+    <div class="card"><h3><span class="code">W5</span>Aether Mines <span class="px" style="font-size:8px;color:var(--dim)">WING</span></h3><canvas data-demo="W5"></canvas><p class="desc">Your wings drop mines <b>only while you strafe</b>, so weaving lays a minefield. Enemies that dive through it pop it.</p></div>
+    <div class="card"><h3><span class="code">W6</span>Mirror Kites <span class="px" style="font-size:8px;color:var(--dim)">WING</span></h3><canvas data-demo="W6"></canvas><p class="desc">Two tethered kites trail you with spring lag, and they <b>reflect enemy bullets</b> back at their shooter. To use them, you swing them into enemy fire.</p></div>
+    <div class="card"><h3><span class="code">W7</span>Static Wake <span class="px" style="font-size:8px;color:var(--dim)">WING</span></h3><canvas data-demo="W7"></canvas><p class="desc">Flying fast builds a charge, and once it's charged your wake electrifies. Anything that crosses the trail gets zapped, which rewards bold, fast weaving. The charge drains when you slow down.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>E · New enemies</h2>
+  <p class="lede">Each new enemy asks for a different <i>movement</i>, so it isn't just more hit points. They would <b>replace part of the existing spawn mix</b> at the same threat level and not be added on top. That keeps the build-5 difficulty you approved.</p>
+  <div class="grid">
+    <div class="card"><h3><span class="code">E1</span>Shield Golem</h3><canvas data-demo="E1"></canvas><p class="desc">A brass shield turns slowly to face you and blocks your shots. To hit it, you <b>flank it</b> and fire past the edge of the shield.</p></div>
+    <div class="card"><h3><span class="code">E2</span>Lancer Wyvern</h3><canvas data-demo="E2"></canvas><p class="desc">It locks on with a flashing red line, then <b>dashes</b> along it, dropping embers. The warning gives you a fair second to dodge.</p></div>
+    <div class="card"><h3><span class="code">E3</span>Hydra Whelp</h3><canvas data-demo="E3"></canvas><p class="desc">It splits into two smaller whelps when killed, and they split again. The smallest ones burst into embers. Wide guns shine against it.</p></div>
+    <div class="card"><h3><span class="code">E4</span>Mortar Crawler</h3><canvas data-demo="E4"></canvas><p class="desc">A ground walker that lobs shells at where you <b>are now</b>, marking the spot with a shrinking red circle. It forces you to keep moving.</p></div>
+    <div class="card"><h3><span class="code">E5</span>Sky Mine Cluster</h3><canvas data-demo="E5"></canvas><p class="desc">Each mine bursts into a ring of bullets when it dies and sets off nearby mines. One well-placed shot pops the whole cluster, so the reward is to <b>shoot from far away</b>.</p></div>
+    <div class="card"><h3><span class="code">E6</span>Clockwork Carrier</h3><canvas data-demo="E6"></canvas><p class="desc">An armoured airship launches gyro drones from a bay. Its only weak point is the <b>open bay door</b>, so the trick is timing your fire.</p></div>
+    <div class="card"><h3><span class="code">E7</span>Aether Leech</h3><canvas data-demo="E7"></canvas><p class="desc">Leeches latch onto your hull and slow you while slowly draining your shield. You <b>wiggle hard</b> to throw them off. It does no direct damage.</p></div>
+    <div class="card"><h3><span class="code">E8</span>Armoured Train</h3><canvas data-demo="E8"></canvas><p class="desc">A ground set piece of a loco plus turret cars rolls up the rails. Its <b>cargo car spills gears</b> when destroyed, which gives you a reason to chase it.</p></div>
+    <div class="card"><h3><span class="code">E9</span>Elite modifiers</h3><canvas data-demo="E9"></canvas><p class="desc">Any enemy can spawn with one of three twists. <b>Armoured</b> plates deflect fire until they break. <b>Gilded</b> couriers drop gold and flee if not killed fast. <b>Volatile</b> enemies burst into bullets when they die.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>B · New boss</h2>
+  <div class="grid">
+    <div class="card"><h3><span class="code">B1</span>Iron Leviathan</h3><canvas data-demo="B1"></canvas><p class="desc">An armoured airship with breakable turrets and engines. Each part you destroy <b>removes its attack pattern</b>. The core is shielded until the turrets are gone, then it opens and starts a spiral attack. You choose which threat to remove first.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>G · Gameplay systems</h2>
+  <div class="grid">
+    <div class="card"><h3><span class="code">G1</span>Route map</h3><canvas data-demo="G1"></canvas><p class="desc">Between stages you pick a path: a hard biome for more scrap, a <b>Convoy Raid</b> event, or an <b>Elite Hunt</b>. Each stage gets one choice to make.</p></div>
+    <div class="card"><h3><span class="code">G2</span>Wave events</h3><canvas data-demo="G2"></canvas><p class="desc">Wave events break up the regular waves, and this card cycles through three. <b>Convoy</b> sends cargo ships across the screen, and you shoot them before they escape. <b>Ambush</b> sends enemies up from behind with an arrow warning. In a <b>Storm</b>, columns of lightning strike after a warning.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Pick what to build</h2>
+  <p class="lede">Tick the items you want, then copy the list and paste it back to me. Your ticks are saved in this browser.</p>
+  <div class="picks" id="picks"></div>
+  <div class="out"><button id="copy">Copy my picks</button><code id="list">nothing picked yet</code></div>
+</section>
+
+<script src="../js/data.js"></script>
+<script src="../js/sprites.js"></script>
+<script src="../js/terrain.js"></script>
+<script src="lab.js"></script>
+<script>
+(function () {
+  var items = [['V1','Depth & parallax'],['V2','Living water & lava'],['V3','Dusk lighting stage'],['V4','Big explosions'],['V5','Damage states'],['V6','Biome weather'],['V7','Banking & contrails'],['V8','Boss entrance'],['V9','Juicy HUD'],
+    ['W1','Chain Harpoon'],['W2','Gyro Sawblade'],['W3','Dragonbreath Bellows'],['W4','Mortar Battery'],['W5','Aether Mines'],['W6','Mirror Kites'],['W7','Static Wake'],
+    ['E1','Shield Golem'],['E2','Lancer Wyvern'],['E3','Hydra Whelp'],['E4','Mortar Crawler'],['E5','Sky Mine Cluster'],['E6','Clockwork Carrier'],['E7','Aether Leech'],['E8','Armoured Train'],['E9','Elite modifiers'],
+    ['B1','Iron Leviathan'],['G1','Route map'],['G2','Wave events']];
+  var KEY = 'cs-lab-picks', saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+  var box = document.getElementById('picks'), list = document.getElementById('list');
+  items.forEach(function (it) {
+    var l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.value = it[0]; c.checked = saved.indexOf(it[0]) >= 0;
+    c.addEventListener('change', sync);
+    l.appendChild(c); l.appendChild(document.createTextNode(it[0] + ' ' + it[1])); box.appendChild(l);
+  });
+  function picked() { return [].slice.call(box.querySelectorAll('input:checked')).map(function (c) { return c.value; }); }
+  function sync() { var p = picked(); list.textContent = p.length ? 'Build: ' + p.join(', ') : 'nothing picked yet'; try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+  sync();
+  document.getElementById('copy').addEventListener('click', function () {
+    var t = list.textContent, b = this;
+    function done() { b.textContent = 'Copied!'; setTimeout(function () { b.textContent = 'Copy my picks'; }, 1400); }
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { fallback(); }); else fallback();
+    function fallback() { var r = document.createRange(); r.selectNodeContents(list); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (e) {} }
+  });
+})();
+</script>
+</body>
+</html>
