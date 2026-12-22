@@ -10,6 +10,8 @@ const MAINS = {
     price: 700, req: 2, up: 270, rate: l => 0.34 - 0.014 * l, dmg: l => 9 + 2.5 * l },
   cannon: { name: 'Steam Lance', desc: 'Builds pressure, then fires a screen-tall piercing beam. A thin trickle while charging. Lv3: wider beam. Lv5: faster charge.',
     price: 1200, req: 3, up: 300, rate: l => 1.16 - 0.048 * l, dmg: l => 115 + 41 * l },
+  saw: { name: 'Gyro Sawblade', desc: 'Throws a spinning blade that flies out, then homes back to wherever you are now: steer its return through the crowd. Catch it to throw again at once. Lv3: second blade. Lv5: blades cut down enemy shots.',
+    price: 1700, req: 3, up: 310, rate: l => 0.5 - 0.02 * l, dmg: l => 62 + 6 * l },
   tesla: { name: 'Arc Coil', desc: 'Zaps every foe near your ship, harder the more are close. Near misses charge a chain-lightning discharge. Lv3: wider field. Lv5: bigger discharges.',
     price: 2400, req: 4, up: 330, rate: l => 0.17 - 0.006 * l, dmg: l => 18 + 7.7 * l },
 };
@@ -22,6 +24,8 @@ const WINGS = {
     price: 1350, req: 3, up: 300, rate: l => 1.7 - 0.08 * l, dmg: l => 12 + 5 * l },
   flak: { name: 'Clockwork Drones', desc: 'Two drones trail your wake and copy your main gun at 22-38% power. Higher levels: stronger copies.',
     price: 2250, req: 4, up: 400, rate: l => 1, dmg: l => 0.18 + 0.04 * l },
+  dynamo: { name: 'Storm Dynamo', desc: 'Flying fast winds up a charge. Stop, and lightning leaps from your nose through the nearest foes. Spare jumps strike the last foe again. Lv3: longer leaps. Lv5: strikes also clear nearby shots.',
+    price: 1800, req: 3, up: 300, rate: l => 1.5 - 0.06 * l, dmg: l => 26 + 13 * l },
   cog: { name: 'Cog Shield', desc: 'A spinning cog orbits the hull, blocking shots and grinding foes. Lv3: two cogs. Lv5: three.',
     price: 1800, req: 3, up: 320, rate: l => 0.2, dmg: l => 5 + 2 * l },
 };
@@ -80,9 +84,28 @@ const ETYPES = {
   zeppelin: { hp: 420, rx: 15, ry: 28, scrap: 52, fire: 2.8 },
   strider: { hp: 50, rx: 9, ry: 9, scrap: 10, fire: 1.9, ground: 1 },
   bunker: { hp: 70, rx: 9, ry: 9, scrap: 9, fire: 2.5, ground: 1 },
+  golem: { hp: 110, rx: 13, ry: 12, scrap: 17, fire: 2.4 },
+  lancer: { hp: 60, rx: 13, ry: 13, scrap: 18, fire: 0 },
   colossus: { hp: 1700, rx: 38, ry: 26, scrap: 292, boss: 1 },
   elder: { hp: 1600, rx: 34, ry: 24, scrap: 292, boss: 1 },
   clockwyrm: { hp: 1900, rx: 34, ry: 24, scrap: 325, boss: 1 },
+  leviathan: { hp: 1800, rx: 54, ry: 34, scrap: 325, boss: 1 },
 };
-const BOSS_NAMES = { colossus: 'BRASS COLOSSUS', elder: 'ELDER WYRM', clockwyrm: 'CLOCKWORK DRAGON' };
-const BOSS_ORDER = ['colossus', 'elder', 'clockwyrm'];
+const BOSS_NAMES = { colossus: 'BRASS COLOSSUS', elder: 'ELDER WYRM', clockwyrm: 'CLOCKWORK DRAGON', leviathan: 'IRON LEVIATHAN' };
+const BOSS_ORDER = ['colossus', 'elder', 'clockwyrm', 'leviathan'];
+
+// Iron Leviathan: breakable parts. hp is each part's share of the boss's total.
+// The core is shielded until every turret is gone; losing engines stops the hull swaying.
+const LEV_PARTS = [
+  { k: 'eng', ox: -52, oy: 20, hp: 0.09 }, { k: 'eng', ox: 52, oy: 20, hp: 0.09 },
+  { k: 'tur', ox: -36, oy: -4, hp: 0.12 }, { k: 'tur', ox: 36, oy: -4, hp: 0.12 },
+  { k: 'tur', ox: -20, oy: 24, hp: 0.12 }, { k: 'tur', ox: 20, oy: 24, hp: 0.12 },
+  { k: 'core', ox: 0, oy: 0, hp: 0.34 },
+];
+
+// Elites: an ordinary flyer with one twist. Now and then one foe in a formation is promoted; none are added.
+const ELITES = {
+  armored: { col: '#c8ccd8', scrap: 1.5 },   // plates soak damage until they break off
+  gilded: { col: '#ffe870', scrap: 7 },      // rich, but runs for it
+  volatile: { col: '#ff6a4a', scrap: 1.4 },  // bursts into shots shortly after it dies
+};

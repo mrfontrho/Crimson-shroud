@@ -32,7 +32,7 @@ const AU = {
   },
   play(n) {
     if (!this.ctx || !this.sfxOn) return;
-    const now = this.ctx.currentTime, gap = { shoot: 0.07, coin: 0.05, hit: 0.05, hurt: 0.06, pop: 0.03, zap: 0.08, rocket: 0.12 }[n] || 0;
+    const now = this.ctx.currentTime, gap = { shoot: 0.07, coin: 0.05, hit: 0.05, hurt: 0.06, pop: 0.03, zap: 0.08, rocket: 0.12, clang: 0.09, blade: 0.15, break: 0.05 }[n] || 0;
     if (gap && now - (this.last[n] || 0) < gap) return; this.last[n] = now;
     switch (n) {
       case 'shoot': this.tone(880, 0.05, 'square', 0.025, 0.5); break;
@@ -52,6 +52,10 @@ const AU = {
       case 'pickup': [0, 7, 12].forEach((s, i) => this.tone(660 * Math.pow(2, s / 12), 0.12, 'triangle', 0.08, 0, i * 0.06)); break;
       case 'buy': this.tone(660, 0.08, 'square', 0.05); this.tone(990, 0.14, 'square', 0.05, 0, 0.08); break;
       case 'beam': this.tone(1200, 0.3, 'sawtooth', 0.05, 0.15); this.noise(0.25, 0.1, 5000); break;
+      case 'clang': this.tone(1700, 0.09, 'triangle', 0.06, 0.8); this.noise(0.03, 0.04, 7000); break;
+      case 'blade': this.noise(0.16, 0.05, 5500); this.tone(700, 0.14, 'triangle', 0.03, 1.6); break;
+      case 'strike': this.noise(0.35, 0.16, 6500); this.tone(1500, 0.3, 'sawtooth', 0.06, 0.12); this.tone(90, 0.3, 'sine', 0.16, 0.5); break;
+      case 'break': this.noise(0.3, 0.16, 3200); this.tone(320, 0.25, 'square', 0.06, 0.4); break;
       case 'tele': this.tone(300, 0.3, 'square', 0.04, 2.2); break;
       case 'od': [0, 5, 10, 15].forEach((k, i) => this.tone(440 * Math.pow(2, k / 12), 0.1, 'sawtooth', 0.04, 0, i * 0.05)); break;
       case 'click': this.tone(520, 0.04, 'square', 0.04); break;

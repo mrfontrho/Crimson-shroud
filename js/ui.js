@@ -143,11 +143,13 @@ const UI = {
     switch (id) {
       case 'repeater': return `${c < 3 ? 2 : 3} slugs × ${d.toFixed(1)} · ${(1 / r).toFixed(1)}-${(1 / (r * 0.65)).toFixed(1)} volleys/s`;
       case 'scatter': return `${6 + (c >= 3 ? 2 : 0) + (c >= 5 ? 2 : 0)} pellets × ${d.toFixed(1)} (up to ×1.6 point-blank) · ${(1 / r).toFixed(1)}/s`;
+      case 'saw': return `${c >= 3 ? 2 : 1} blade${c >= 3 ? 's' : ''} · ${Math.round(d)} per bite, 10 bites/s while touching`;
       case 'cannon': return `Beam ${Math.round(d)} every ${(r * (c >= 5 ? 0.85 : 1)).toFixed(2)}s · pierces everything`;
       case 'tesla': return `Zap ${d.toFixed(1)} per foe nearby · ${(1 / r).toFixed(1)}/s · discharge ${Math.round(d * (c >= 5 ? 8 : 5))}`;
       case 'gatling': return `${d.toFixed(1)} per shot · ${(1 / r).toFixed(1)} shots/s${c >= 5 ? ' ×2 barrels' : ''}`;
       case 'rockets': return `${c >= 5 ? 6 : 4} rockets × ${Math.round(d)} + splash · every ${r.toFixed(2)}s`;
       case 'flak': return `Drones copy your main gun at ${Math.round(d * 100)}% each`;
+      case 'dynamo': return `Up to 8 strikes × ${Math.round(d)} · full charge in ${r.toFixed(2)}s of flying`;
       case 'cog': return `${c >= 5 ? 3 : c >= 3 ? 2 : 1} cog${c >= 3 ? 's' : ''} · grinds ${Math.round(d)} per tick · blocks shots`;
     }
     return '';
@@ -183,6 +185,7 @@ const UI = {
     const g = '<i class="g"></i>';
     $('rRows').innerHTML = [
       ['Foes downed', r.kills],
+      ['Best chain', 'x' + (r.chain || 0)],
       ['Scrap collected', g + r.scrap.toLocaleString()],
       ['Banked', g + r.earned.toLocaleString()],
       ['Hull', HULLS[save.hull - 1].name],

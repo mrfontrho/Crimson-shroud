@@ -164,12 +164,19 @@ function shipFrame(cfg, f) {
     if (lv >= 3) { P.m(cx - 6, ny + 2, 2, 4, PAL.cu); P.me(cx - 5, ny + 1, 1.2, 1.2, PAL.glassL); }
   }
 
+  if (cfg.main === 'saw') {
+    // sawblade cradle: two prongs holding a toothed disc
+    P.m(cx - 5, ny - 2, 1, 6, PAL.br); P.r(cx - 5, ny + 3, 10, 1, PAL.brD);
+    P.e(cx, ny - 1, 3.4, 3.4, PAL.irH); P.e(cx, ny - 1, 1.6, 1.6, lv >= 3 ? PAL.glow : PAL.br);
+  }
+
   // wing guns
   if (wingM && cfg.wing && cfg.wing !== 'none') {
     const [mx, my] = wingM;
     if (cfg.wing === 'gatling') { P.m(mx - 1.5, my - 7, 3, 8, PAL.ir); P.m(mx - 1.5, my - 8, 1, 3, PAL.irH); P.m(mx + 0.5, my - 8, 1, 3, PAL.irH); }
     else if (cfg.wing === 'rockets') { P.m(mx - 2, my - 6, 4, 7, PAL.irL); P.m(mx - 2, my - 7, 2, 2, PAL.red); P.m(mx, my - 7, 2, 2, PAL.red); }
     else if (cfg.wing === 'flak') { P.me(mx, my - 2, 3, 3, PAL.br); P.me(mx, my - 2, 1.6, 1.6, PAL.brD); P.m(mx - 3, my - 3, 6, 1, PAL.irH); }
+    else if (cfg.wing === 'dynamo') { for (let y = my - 6; y < my + 1; y++) P.m(mx - 2, y, 4, 1, y & 1 ? PAL.cu : PAL.brL); P.me(mx, my - 7, 1.8, 1.8, PAL.glassL); }
     else if (cfg.wing === 'cog') { P.me(mx, my - 3, 2.6, 2.6, '#9aa4b4'); P.me(mx, my - 3, 1, 1, '#6ad8ff'); }
   }
 
@@ -257,6 +264,35 @@ function buildSprites() {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P.r(11 + Math.cos(a) * 8.5 - 0.5, 11 + Math.sin(a) * 8.5 - 0.5, 1, 1, '#b4aca0'); }
     P.e(11, 11, 4, 4, PAL.ir); P.e(11, 11, 2, 2, PAL.irD);
   })];
+  // shield golem: brass brute behind a shield that is drawn separately so it can turn
+  S.golem = [0, 1].map(f => spr(30, 30, P => {
+    P.m(5, 6 + f, 5, 9, PAL.irD); P.m(6, 7 + f, 3, 7, PAL.ir);
+    P.e(15, 13, 9, 9, PAL.cu); P.e(15, 12, 7, 7, PAL.cuL); P.e(15, 13, 4, 4, PAL.cuD); P.e(15, 13, 1.6, 1.6, PAL.redL);
+    P.r(9, 4, 12, 3, PAL.irD); P.m(11, 3, 2, 2, PAL.glowL);
+  }, { tex: true }));
+  S.gshield = spr(36, 12, P => { P.g.lineWidth = 4; P.g.strokeStyle = PAL.br; P.g.beginPath(); P.g.arc(18, -10, 19, 0.35, Math.PI - 0.35); P.g.stroke(); P.g.lineWidth = 1.5; P.g.strokeStyle = PAL.brH; P.g.beginPath(); P.g.arc(18, -10, 18, 0.5, Math.PI - 0.5); P.g.stroke(); }, { bevel: false });
+  // lancer wyvern
+  S.lancer = [0, 1].map(f => spr(36, 33, P => dragonArt(P, ['#0c2a30', '#1e6a70', '#7ad8c8', '#ffe040'], f), { tex: true }, 1.38));
+  // elites: gilded courier, bolt-on plates
+  S.gilded = [0, 1].map(f => spr(20, 20, P => { P.e(10, 10, 6, 6, '#ffd84a'); P.e(10, 10, 4, 4, '#b08a10'); P.e(10, 11, 1.6, 1.6, '#ffffff'); if (f === 0) { P.ln(2, 10, 18, 10, '#fff4b0'); P.ln(10, 2, 10, 18, '#fff4b0'); } else { P.ln(4, 4, 16, 16, '#fff4b0'); P.ln(16, 4, 4, 16, '#fff4b0'); } }));
+  S.plate = spr(36, 32, P => { P.m(3, 8, 6, 16, PAL.irL); P.m(4, 9, 4, 14, PAL.ir); P.r(12, 1, 12, 5, PAL.irL); P.r(13, 2, 10, 3, PAL.ir); P.m(5, 11, 1, 1, PAL.irH); P.m(5, 19, 1, 1, PAL.irH); }, { bevel: false });
+  S.plateS = spr(22, 20, P => { P.m(1, 4, 4, 11, PAL.irL); P.m(2, 5, 2, 9, PAL.ir); P.r(7, 1, 8, 3, PAL.irL); }, { bevel: false });
+  // Iron Leviathan: hull plus parts
+  S.leviathan = [spr(120, 80, P => {
+    P.poly([60, 2, 96, 14, 112, 40, 96, 70, 60, 78, 24, 70, 8, 40, 24, 14], '#3a3a46');
+    P.poly([60, 6, 92, 17, 106, 40, 92, 66, 60, 74, 28, 66, 14, 40, 28, 17], PAL.ir);
+    for (let y = 14; y < 72; y += 6) P.r(20, y, 80, 1, PAL.irD);
+    P.e(60, 40, 16, 16, PAL.irD); P.r(56, 4, 8, 10, PAL.br);
+    P.m(30, 22, 10, 4, PAL.irL); P.m(26, 52, 12, 4, PAL.irL);
+  }, { tex: true })];
+  S.levCore = [0, 1].map(f => spr(22, 22, P => { P.e(11, 11, 10, 10, PAL.br); P.e(11, 11, 7, 7, '#5a0a0a'); P.e(11, 11, f ? 5 : 4, f ? 5 : 4, PAL.redL); P.e(10, 10, 1.6, 1.6, '#ffffff'); }));
+  S.levEng = [0, 1].map(f => spr(20, 26, P => { P.e(10, 12, 8, 11, PAL.irD); P.e(10, 11, 6, 9, PAL.ir); P.r(f ? 2 : 4, 1, f ? 16 : 12, 2, '#c8ccd4'); P.r(6, 21, 8, 4, PAL.glow); }));
+  S.levTur = spr(16, 16, P => { P.e(8, 8, 7, 7, PAL.brD); P.e(8, 8, 5.6, 5.6, PAL.ir); P.e(6.5, 6.5, 1.8, 1.8, PAL.irH); });
+  S.saw = [0, 1].map(f => spr(19, 19, P => { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + f * 0.3; P.poly([9.5 + Math.cos(a) * 5.5, 9.5 + Math.sin(a) * 5.5, 9.5 + Math.cos(a + 0.2) * 9, 9.5 + Math.sin(a + 0.2) * 9, 9.5 + Math.cos(a + 0.5) * 5.5, 9.5 + Math.sin(a + 0.5) * 5.5], PAL.irH); } P.e(9.5, 9.5, 6, 6, PAL.irL); P.e(9.5, 9.5, 2.8, 2.8, PAL.br); P.e(9.5, 9.5, 1.1, 1.1, PAL.irD); }));
+  // soft light, pre-rendered so explosions stay cheap on phones
+  S.glow = mk(64, 64); { const g = S.glow.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,170,80,1)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  S.glowB = mk(64, 64); { const g = S.glowB.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(140,225,255,1)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  S.vig = mk(68, 120); { const g = S.vig.getContext('2d'), gr = g.createRadialGradient(34, 60, 34, 34, 60, 76); gr.addColorStop(0, 'rgba(190,10,10,0)'); gr.addColorStop(1, 'rgba(210,10,10,0.9)'); g.fillStyle = gr; g.fillRect(0, 0, 68, 120); }
   // bosses
   S.colossus = [0, 1].map(f => spr(92, 72, P => {
     P.me(30, 9, 5, 5, PAL.br); P.me(30, 9, 3, 3, '#1a0c08'); P.me(38, 7, 4, 4, PAL.br); P.me(38, 7, 2.2, 2.2, '#1a0c08');
